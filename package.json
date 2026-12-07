@@ -1,0 +1,34 @@
+{
+  "name": "live-translator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal live two-way translated captions for events, on a local screen. Azure Speech + Translator, free tier.",
+  "keywords": [
+    "live-translation",
+    "captions",
+    "subtitles",
+    "speech-to-text",
+    "azure",
+    "events"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xpiu/live-translator.git"
+  },
+  "homepage": "https://github.com/xpiu/live-translator#readme",
+  "bugs": {
+    "url": "https://github.com/xpiu/live-translator/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "demo": "node server.js --demo"
+  },
+  "dependencies": {
+    "microsoft-cognitiveservices-speech-sdk": "^1.53.0"
+  }
+}

@@ -1,0 +1,762 @@
+/* Live Translator: monitor caption screen.
+   Plain white captions on black. The caption is the interface. */
+
+:root {
+  --bg: #000000; /* true black: LED/OLED panels stay dark */
+  --fg: #ffffff;
+  --fg-original: #a3a3a3;
+  --log-live: #e0e0e0;
+  --log-old: #8f8f8f;
+  --rule: #1f1f1f;
+
+  --ui: #8c8c8c;
+  --ui-hover-bg: #1a1a1a;
+  --ui-press-bg: #242424;
+  --surface: #121212;
+  --surface-2: #1c1c1c;
+  --surface-line: #2a2a2a;
+
+  --ok: #30d158;
+  --warn: #ff9f0a;
+  --err: #ff453a;
+  --err-text: #ff6b61;
+  --warn-text: #ffb340;
+
+  /* Quieter roles, so the light appearance can restate every grey. */
+  --selection: #3d3d3d;
+  --ring: #3a3a3a;
+  --divider: #262626;
+  --status-text: #bdbdbd;
+  --muted: #8f8f8f;
+  --dot-idle: #4d4d4d;
+  --dot-paused: #6a6a6a;
+  --cue: #3d3d3d;
+  --cue-live: #bdbdbd;
+  --start-hover-bg: #0e0e0e;
+  --start-press-bg: #161616;
+  --armed-bg: #2a1210;
+  --surface-text: #f2f2f2;
+  --seg-text: #9a9a9a;
+  --seg-on: #353535;
+  --seg-on-shadow: none;
+  --meter-track: #262626;
+  --meter-fill: #8c8c8c;
+  --key-bg: #262626;
+  --key-text: #cfcfcf;
+  --popover-shadow: 0 24px 60px rgb(0 0 0 / 0.65), 0 2px 8px rgb(0 0 0 / 0.5);
+  --tip-shadow: 0 10px 28px rgb(0 0 0 / 0.6);
+
+  /* Type: one system sans that covers Latin with diacritics and CJK/Thai. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI",
+    "Noto Sans", "Helvetica Neue", Arial, "PingFang SC", "PingFang TC", "Hiragino Sans",
+    "Microsoft YaHei", "Microsoft JhengHei", "Malgun Gothic", "Apple SD Gothic Neo",
+    "Noto Sans CJK SC", "Noto Sans Thai", "Leelawadee UI", sans-serif;
+
+  /* Layout: one left edge for everything. The newest phrase starts at --anchor;
+     the hairline and the bilingual log sit at --rule-y. Neither moves with content. */
+  --pad-x: 7vw;
+  --anchor: 13vh;
+  --rule-y: calc(44vh + 6vh * var(--scale));
+  --bar-h: 76px;
+
+  /* Caption scale: tied to the viewport (~64px newest, ~34px log at 1080p), adjustable by --scale. */
+  --scale: 1;
+  --cur-base: calc(min(5.9vh, 3.35vw) * var(--scale));
+  --log-size: calc(min(3.15vh, 1.8vw) * var(--scale));
+}
+
+/* Light appearance: the same system inverted. Black captions on near-white,
+   for projectors (which cannot show black) and bright rooms. Hierarchy still
+   runs on contrast: newest is darkest, older steps lighter. */
+:root[data-theme="light"] {
+  --bg: #fafafa;
+  --fg: #0a0a0a;
+  --fg-original: #575757;
+  --log-live: #262626;
+  --log-old: #6e6e6e;
+  --rule: #e3e3e3;
+
+  --ui: #7a7a7a;
+  --ui-hover-bg: #ededed;
+  --ui-press-bg: #e3e3e3;
+  --surface: #ffffff;
+  --surface-2: #f3f3f3;
+  --surface-line: #e2e2e2;
+
+  --ok: #1f9d47;
+  --warn: #f08c00;
+  --err: #e5352b;
+  --err-text: #c81e1e;
+  --warn-text: #a14a00;
+
+  --selection: #d4d4d4;
+  --ring: #c9c9c9;
+  --divider: #e0e0e0;
+  --status-text: #4a4a4a;
+  --muted: #6b6b6b;
+  --dot-idle: #bdbdbd;
+  --dot-paused: #8a8a8a;
+  --cue: #cfcfcf;
+  --cue-live: #4a4a4a;
+  --start-hover-bg: #f0f0f0;
+  --start-press-bg: #e8e8e8;
+  --armed-bg: #fde9e7;
+  --surface-text: #1a1a1a;
+  --seg-text: #666666;
+  --seg-on: #ffffff;
+  --seg-on-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  --meter-track: #e6e6e6;
+  --meter-fill: #8a8a8a;
+  --key-bg: #ffffff;
+  --key-text: #3d3d3d;
+  --popover-shadow: 0 24px 60px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.08);
+  --tip-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* Switching appearance: one quick cross-fade of the whole screen. */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+}
+
+::selection { background: var(--selection); color: var(--fg); }
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- Caption stage ---------- */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: calc(var(--rule-y) - var(--anchor)) minmax(0, 1fr);
+  padding: var(--anchor) var(--pad-x) 5vh;
+}
+
+/* Top: the newest phrase, large, with what was actually said under it. */
+.current {
+  --size: var(--cur-base);
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 3vh;
+}
+
+/* One shared measure for translation and original, so their right edges agree. */
+.translation,
+.original { margin: 0; max-width: min(100%, calc(var(--size) * 22)); }
+
+.translation {
+  font-size: var(--size);
+  font-weight: 600;
+  line-height: 1.24; /* room for stacked Vietnamese diacritics */
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.original {
+  margin-top: calc(var(--size) * 0.34);
+  font-size: calc(var(--size) * 0.44);
+  font-weight: 400;
+  line-height: 1.38;
+  color: var(--fg-original);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.translation:empty,
+.original:empty { display: none; }
+
+/* The hairline belongs to the top section, so the log's fade never erases it. */
+.current:has(+ .log:not([hidden])) { border-bottom: 1px solid var(--rule); }
+
+/* Bottom: the bilingual log. One column per language, one row per paragraph;
+   each phrase sits in its own language on the left or right, the translation
+   beside it. Newest at the top, older rows pushed down; they fade out at the bottom. */
+.log {
+  min-height: 0;
+  overflow: hidden; /* scrolled by the app, never by the audience */
+  padding-top: 3vh;
+  font-size: var(--log-size);
+}
+
+.log[hidden] { display: none; }
+
+/* Once full, the oldest rows fade out at the bottom of the screen. */
+.log.overflowing {
+  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 7vh);
+  mask-image: linear-gradient(to top, transparent 0, #000 7vh);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 4.5vw;
+  margin-bottom: 1.1em;
+  color: var(--log-old);
+}
+
+.row:first-child { color: var(--log-live); }
+.row:last-child { margin-bottom: 0; }
+
+.row p {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.3;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+/* Handoff: the new phrase rises into place; the previous one settles into the log. */
+@keyframes caption-in {
+  from { opacity: 0; transform: translateY(0.22em); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes row-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.current.enter .translation,
+.current.enter .original { animation: caption-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.current.enter .original { animation-delay: 40ms; }
+.row .new { animation: row-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Blocking problem (e.g. no Azure keys): said where the captions would be. */
+.notice {
+  display: none;
+  position: absolute;
+  top: var(--anchor);
+  left: var(--pad-x);
+  margin: 0;
+  max-width: 30em;
+  font-size: calc(var(--cur-base) * 0.44);
+  font-weight: 500;
+  line-height: 1.38;
+  color: var(--err-text);
+}
+body.blocked .notice { display: block; }
+
+/* Listening, nothing translated yet: a quiet waveform that lights while speech is heard. */
+.cue {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 56px;
+  height: 56px;
+  display: none;
+  fill: none;
+  stroke: var(--cue);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke 200ms ease-out;
+}
+body.empty.running .cue { display: block; }
+body[data-status="hearing"] .cue { stroke: var(--cue-live); }
+
+/* Empty state: one start button where the captions will appear. */
+.start {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 112px;
+  height: 112px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--ring);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
+}
+
+/* The microphone, in the toolbar's thin stroke at a larger size. */
+.start svg {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.start:hover { border-color: var(--fg); background: var(--start-hover-bg); }
+.start:active { background: var(--start-press-bg); }
+.start:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+
+body.empty:not(.running):not(.blocked) .start { display: grid; }
+
+/* ---------- Top bar ---------- */
+
+.bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--bar-h);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px; /* same as the gap between control groups */
+  padding: 0 var(--pad-x);
+  pointer-events: none;
+}
+
+.bar > * { pointer-events: auto; }
+
+.status {
+  display: flex;
+  flex-direction: row-reverse; /* dot sits at the outer (right) edge */
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dot-idle);
+  transition: background-color 200ms ease-out, opacity 200ms ease-out;
+}
+
+body[data-status="starting"] .dot,
+body[data-status="reconnecting"] .dot { background: var(--warn); }
+body[data-status="listening"] .dot { background: var(--ok); opacity: 0.45; }
+body[data-status="hearing"] .dot { background: var(--ok); opacity: 1; }
+body[data-status="paused"] .dot { background: transparent; box-shadow: inset 0 0 0 1.75px var(--dot-paused); }
+body[data-status="error"] .dot,
+body[data-status="quota"] .dot { background: var(--err); }
+
+.msg {
+  font-size: 15px;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--status-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msg:empty { display: none; } /* no stray gap beside the dot */
+
+.msg[data-kind="err"] { color: var(--err-text); }
+.msg[data-kind="warn"] { color: var(--warn-text); }
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  transition: opacity 260ms ease-out;
+}
+
+.group { display: flex; align-items: center; gap: 2px; }
+
+.group + .group { position: relative; }
+.group + .group::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--divider);
+}
+
+/* Auto-hide the controls while listening; the status dot stays. */
+body.chrome-hidden .controls { opacity: 0; pointer-events: none; }
+body.chrome-hidden.fullscreen { cursor: none; }
+
+/* ---------- Icon buttons ---------- */
+
+.icon {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui);
+  cursor: pointer;
+  transition: color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon:hover { color: var(--fg); background: var(--ui-hover-bg); }
+.icon:active { background: var(--ui-press-bg); }
+.icon:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; color: var(--fg); }
+.icon:disabled { opacity: 0.3; cursor: default; background: transparent; color: var(--ui); }
+
+.icon.primary { color: var(--fg); }
+.icon.primary svg { width: 20px; height: 20px; }
+.icon.primary svg.mic { width: 22px; height: 22px; }
+
+.icon.small { width: 36px; height: 36px; }
+.icon.small svg { width: 18px; height: 18px; }
+
+/* Two-state icons */
+.when-running, .when-armed, .when-fullscreen { display: none; }
+body.running .when-idle { display: none; }
+body.running .when-running { display: block; }
+.icon.armed .when-unarmed { display: none; }
+.icon.armed .when-armed { display: block; }
+body.fullscreen .when-windowed { display: none; }
+body.fullscreen .when-fullscreen { display: block; }
+
+.icon.armed,
+.icon.armed:hover { color: var(--err-text); background: var(--armed-bg); }
+
+#settings-button:popover-open,
+body.settings-open #settings-button { color: var(--fg); background: var(--ui-press-bg); }
+
+/* ---------- Settings popover ---------- */
+
+.settings {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--bar-h) - 6px);
+  /* right edge lines up with the settings button; app.js sets --settings-right */
+  right: var(--settings-right, calc(var(--pad-x) - 10px));
+  margin: 0;
+  width: 360px;
+  padding: 14px;
+  border: 1px solid var(--surface-line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--surface-text);
+  font: 500 15px/1.2 var(--font);
+  box-shadow: var(--popover-shadow);
+}
+
+/* Title row: the name on the left, the appearance switch on the right. */
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -2px 0 12px 4px;
+}
+
+.settings-title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* Right side of the title row: the About link, then the appearance switch. */
+.settings-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* About: a quiet icon link to the GitHub repo, sized to match the switch. */
+.info-link {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--seg-text);
+  transition: color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.info-link svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.info-link:hover { color: var(--fg); background: var(--surface-2); }
+.info-link:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+
+/* Light / dark: a two-icon segmented switch, a compact sibling of the direction control. */
+.theme-switch {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--surface-line);
+}
+
+.theme-switch button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--seg-text);
+  cursor: pointer;
+  transition: color 140ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.theme-switch svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-switch button:hover { color: var(--fg); }
+.theme-switch button[aria-checked="true"] { background: var(--seg-on); color: var(--fg); box-shadow: var(--seg-on-shadow); cursor: default; }
+.theme-switch button:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+select {
+  appearance: none;
+  width: 100%;
+  height: 42px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--surface-line);
+  border-radius: 10px;
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
+  color: var(--surface-text);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 140ms ease-out;
+}
+
+select:hover { border-color: var(--ring); }
+select:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+select option { background: var(--surface-2); color: var(--surface-text); }
+
+.segmented {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--surface-line);
+}
+
+.segmented button {
+  appearance: none;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--seg-text);
+  font: 600 14px/1 var(--font);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.segmented button { grid-auto-flow: column; justify-content: center; gap: 6px; }
+.segmented button .arrow { width: 13px; height: 13px; stroke-width: 2.2; }
+.segmented button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.segmented button:hover { color: var(--fg); }
+.segmented button[aria-checked="true"] { background: var(--seg-on); color: var(--fg); box-shadow: var(--seg-on-shadow); }
+.segmented button:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+
+.usage {
+  margin-top: 14px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.meter {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--meter-track);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--meter-fill);
+}
+
+.usage[data-level="warn"] { color: var(--warn-text); }
+.usage[data-level="warn"] .meter span { background: var(--warn); }
+.usage[data-level="max"] { color: var(--err-text); }
+.usage[data-level="max"] .meter span { background: var(--err); }
+
+/* 30-second demo: a flush footer row under an edge-to-edge hairline. */
+.demo-row {
+  appearance: none;
+  width: calc(100% + 28px);
+  height: 48px;
+  margin: 14px -14px -14px;
+  padding: 0 18px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-top: 1px solid var(--surface-line);
+  border-radius: 0 0 13px 13px;
+  background: transparent;
+  color: var(--surface-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.demo-row svg { width: 14px; height: 14px; justify-self: center; color: var(--ui); }
+.demo-row .demo-stop { display: none; }
+body.scene .demo-row .demo-start { display: none; }
+body.scene .demo-row .demo-stop { display: block; color: var(--fg); }
+
+.demo-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.demo-row:hover { background: var(--surface-2); }
+.demo-row:hover svg { color: var(--fg); }
+.demo-row:active { background: var(--ui-press-bg); }
+.demo-row:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+
+/* ---------- Tooltip ----------
+   One shared tooltip for every control, in the top layer so it also sits above
+   the settings popover and in full screen. app.js places it under its control. */
+
+.tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: 300px;
+  padding: 7px 10px 8px;
+  border: 1px solid var(--surface-line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--surface-text);
+  font: 500 13px/1.3 var(--font);
+  box-shadow: var(--tip-shadow);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.tip:popover-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  animation: tip-in 120ms ease-out both;
+}
+
+@keyframes tip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.tip-key {
+  justify-self: end;
+  min-width: 20px;
+  padding: 3px 6px;
+  border: 1px solid var(--ring);
+  border-radius: 5px;
+  background: var(--key-bg);
+  color: var(--key-text);
+  font: 600 11px/1 var(--font);
+  text-align: center;
+}
+
+.tip-detail {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  color: var(--seg-text);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.tip-key:empty,
+.tip-detail:empty { display: none; }
+.tip:has(.tip-key:empty) { grid-template-columns: minmax(0, 1fr); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
