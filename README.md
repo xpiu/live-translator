@@ -20,7 +20,7 @@ It works wherever two languages meet:
 
 ![Animated GIF of the built-in 30-second demo: the settings panel with the English/Spanish pair, then an English speaker and a Spanish speaker talk about how AI helps people understand each other. Each phrase appears large in translation with its original underneath, and earlier phrases build up a two-column bilingual log](docs/demo.gif)
 
-*The built-in 30-second demo: an English speaker and a Spanish speaker talk about how AI helps people understand each other.*
+*The built-in 30-second demo: an English speaker and a Spanish speaker talk about how AI helps people understand each other. Shown in light mode; a sun/moon switch in settings flips to dark mode for LED and OLED screens.*
 
 - **Two-way, hands-free:** detects the language phrase by phrase, so people can take turns without anyone switching modes.
 - **Readable from across the room:** large type, adjustable text size, full-screen mode, and dark or light captions.
