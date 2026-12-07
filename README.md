@@ -1,5 +1,10 @@
 # Minimal Live Translator
 
+[![License: MIT](https://img.shields.io/github/license/xpiu/live-translator)](LICENSE)
+[![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](package.json)
+[![Dependencies: 1](https://img.shields.io/badge/dependencies-1-brightgreen)](package.json)
+[![Last commit](https://img.shields.io/github/last-commit/xpiu/live-translator)](https://github.com/xpiu/live-translator/commits/main)
+
 Live two-way translated captions for any conversation between people who speak two different languages.
 
 The app listens to the microphone, works out which of the two languages is being spoken, and shows the translation into the other one within a few seconds. The newest phrase appears large at the top; a two-column bilingual log underneath keeps everything said earlier, each original next to its translation.

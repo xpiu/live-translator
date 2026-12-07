@@ -1,6 +1,6 @@
 {
   "name": "live-translator",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Minimal live two-way translated captions for events, on a local screen. Azure Speech + Translator, free tier.",
   "keywords": [
