@@ -64,7 +64,7 @@ npm start
 2. Open the provider dropdown below the language controls and select **Microsoft Azure**, **OpenAI** or **Google Gemini**. The selected provider handles both speech recognition and translation.
 3. If the provider shows **Setup needed**, enter its credentials in **Keys** and click **Save**. Switching providers pauses listening. Press **Space** to start with the selected provider.
 
-![Settings with the provider dropdown open, showing Microsoft Azure selected and OpenAI and Google Gemini marked Setup needed](docs/provider-settings.png)
+![Settings after choosing Google Gemini, marked Setup needed: the Keys form is open with an API key being entered, and the caption screen asks to set up Google Gemini in Settings](docs/provider-settings.png)
 
 ### Get credentials
 
