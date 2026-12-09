@@ -251,7 +251,7 @@ body {
 }
 body.blocked.empty .notice { display: block; }
 
-/* Listening, nothing translated yet: a quiet waveform that lights while speech is heard. */
+/* Before the first caption, the waveform ripples while connecting and lights during speech. */
 .cue {
   position: absolute;
   inset: 0;
@@ -266,7 +266,31 @@ body.blocked.empty .notice { display: block; }
   transition: stroke 200ms ease-out;
 }
 body.empty.running .cue { display: block; }
+body.empty.running:is([data-status="starting"], [data-status="reconnecting"]) .cue {
+  --cue-wave-animation: cue-ripple;
+  stroke: url(#cue-connecting);
+}
 body[data-status="hearing"] .cue { stroke: var(--cue-live); }
+
+#cue-connecting stop:first-child { stop-color: var(--ui); }
+#cue-connecting stop:last-child { stop-color: var(--cue-live); }
+
+/* Pass the animation name through <use> only for the center cue. */
+#i-wave path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: var(--cue-wave-animation, none) 1.6s ease-in-out infinite;
+}
+#i-wave path:nth-child(1) { animation-delay: -800ms; }
+#i-wave path:nth-child(2) { animation-delay: -640ms; }
+#i-wave path:nth-child(3) { animation-delay: -480ms; }
+#i-wave path:nth-child(4) { animation-delay: -320ms; }
+#i-wave path:nth-child(5) { animation-delay: -160ms; }
+
+@keyframes cue-ripple {
+  0%, 100% { transform: scaleY(0.62); }
+  50% { transform: scaleY(1.2); }
+}
 
 /* Empty state: one start button where the captions will appear. */
 .start {
@@ -337,14 +361,20 @@ body.empty:not(.running):not(.blocked) .start { display: grid; }
   transition: background-color 200ms ease-out, opacity 200ms ease-out;
 }
 
-body[data-status="starting"] .dot,
-body[data-status="reconnecting"] .dot { background: var(--warn); }
+body:is([data-status="starting"], [data-status="reconnecting"]) .dot {
+  background: var(--warn);
+  animation: dot-connecting 1.8s ease-in-out infinite alternate;
+}
 body[data-status="listening"] .dot { background: var(--ok); opacity: 0.45; }
 body[data-status="hearing"] .dot { background: var(--ok); opacity: 1; }
 body[data-status="paused"] .dot { background: transparent; box-shadow: inset 0 0 0 1.75px var(--dot-paused); }
 body[data-status="error"] .dot,
 body[data-status="usage-limit"] .dot,
 body[data-status="quota"] .dot { background: var(--err); }
+
+@keyframes dot-connecting {
+  to { background-color: color-mix(in srgb, var(--warn) 88%, var(--bg)); }
+}
 
 .msg {
   font-size: 15px;

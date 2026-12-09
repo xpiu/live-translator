@@ -83,7 +83,15 @@
     <button class="start" id="start" type="button" aria-label="Start live translation" aria-keyshortcuts="Space" data-tip="Start live translation" data-tip-key="Space">
       <svg><use href="#i-mic"/></svg>
     </button>
-    <svg class="cue" aria-hidden="true"><use href="#i-wave"/></svg>
+    <svg class="cue" aria-hidden="true">
+      <defs>
+        <linearGradient id="cue-connecting" gradientUnits="userSpaceOnUse" x1="2" x2="22">
+          <stop offset="0"/>
+          <stop offset="1"/>
+        </linearGradient>
+      </defs>
+      <use href="#i-wave"/>
+    </svg>
   </main>
 
   <div class="settings" id="settings" popover aria-labelledby="settings-title">
