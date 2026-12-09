@@ -59,10 +59,17 @@
   --rule-y: calc(44vh + 6vh * var(--scale));
   --bar-h: 76px;
 
-  /* Caption scale: tied to the viewport (~64px newest, ~34px log at 1080p), adjustable by --scale. */
-  --scale: 1;
+  /* Caption scale: tied to the viewport (~103px newest, ~54px log at 1080p by default), adjustable by --scale. */
+  --scale: 1.6;
   --cur-base: calc(min(5.9vh, 3.35vw) * var(--scale));
   --log-size: calc(min(3.15vh, 1.8vw) * var(--scale));
+
+  /* Above 160% the captions borrow from the stage's side and bottom margins:
+     one step per 10% (0 at 160% and below, 1 at 170%, 2 at 180%). The top bar
+     keeps --pad-x, so the controls never move under the pointer while resizing. */
+  --oversize: clamp(0, (var(--scale) - 1.6) * 10, 2);
+  --stage-pad-x: calc(var(--pad-x) - 1.5vw * var(--oversize)); /* 7vw, 5.5vw, 4vw */
+  --stage-pad-b: calc(5vh - 1vh * var(--oversize)); /* 5vh, 4vh, 3vh */
 }
 
 /* Light appearance: the same system inverted. Black captions on near-white,
@@ -144,7 +151,7 @@ body {
   inset: 0;
   display: grid;
   grid-template-rows: calc(var(--rule-y) - var(--anchor)) minmax(0, 1fr);
-  padding: var(--anchor) var(--pad-x) 5vh;
+  padding: var(--anchor) var(--stage-pad-x) var(--stage-pad-b);
 }
 
 /* Top: the newest phrase, large, with what was actually said under it. */
@@ -241,7 +248,7 @@ body {
   display: none;
   position: absolute;
   top: var(--anchor);
-  left: var(--pad-x);
+  left: var(--stage-pad-x);
   margin: 0;
   max-width: 30em;
   font-size: calc(var(--cur-base) * 0.44);

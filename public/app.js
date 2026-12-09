@@ -24,7 +24,8 @@ const SEGMENT_MAX_MS = 20000; // longest phrase before Azure must cut it
 // purpose: dropping real speech is worse than an occasional odd line.
 const MIN_CONFIDENCE = 0.25;
 const SCALE_MIN = 0.6;
-const SCALE_MAX = 1.6;
+const SCALE_MAX = 1.8;
+const SCALE_DEFAULT = 1.6;
 const SCALE_STEP = 0.1;
 
 const $ = (id) => document.getElementById(id);
@@ -90,7 +91,7 @@ const store = {
 
 const server = { defaultLanguages: ['en-US', 'es-ES'], maxActiveMinutes: 1000, active: 'azure' };
 
-const settings = { a: null, b: null, mode: 'auto', scale: 1, theme: 'dark', ...store.get('settings', {}) };
+const settings = { a: null, b: null, mode: 'auto', scale: SCALE_DEFAULT, theme: 'dark', ...store.get('settings', {}) };
 const saveSettings = () => store.set('settings', settings);
 
 function pair() {
@@ -1409,7 +1410,7 @@ async function boot() {
     settings.b = defB;
   }
   if (!['auto', 'ab', 'ba'].includes(settings.mode)) settings.mode = 'auto';
-  if (!(settings.scale >= SCALE_MIN && settings.scale <= SCALE_MAX)) settings.scale = 1;
+  if (!(settings.scale >= SCALE_MIN && settings.scale <= SCALE_MAX)) settings.scale = SCALE_DEFAULT;
   if (!['dark', 'light'].includes(settings.theme)) settings.theme = 'dark';
 
   fillLanguageSelects();

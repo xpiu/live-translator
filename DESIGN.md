@@ -59,6 +59,8 @@ rounded:
   full: "50%"
 spacing:
   pad-x: "7vw"
+  stage-pad-x: "calc(var(--pad-x) - 1.5vw * var(--oversize))"
+  stage-pad-b: "calc(5vh - 1vh * var(--oversize))"
   anchor: "13vh"
   rule-y: "calc(44vh + 6vh * var(--scale))"
   bar-h: "76px"
@@ -125,15 +127,15 @@ components:
 
 The category standard, played straight: plain white live captions on a true-black screen, in the lineage of Apple Live Captions, Keynote, and Google Meet or Teams captions. The newest translated phrase matters most; directly below it, a bilingual log keeps the whole conversation readable in both languages. Everything else either steps back in brightness or disappears. Nothing on the main screen is decoration: no chrome panels, no colour coding on captions, no labels, no branding.
 
-Density is deliberately low and sizes are set for distance, not for a laptop. Caption sizes follow the viewport, so a 1080p TV gets a current phrase of about 64px and log rows of about 34px. Positions are fixed. The current phrase always starts at the same height, the hairline and the log always sit at the same height, and every caption shares one left edge. Content changes, the layout does not. The operator's controls are a row of thin-stroke icons that fade away while listening, and the language settings live in one small popover.
+Density is deliberately low and sizes are set for distance, not for a laptop. Caption sizes follow the viewport, so at the default 160% a 1080p TV gets a current phrase of about 103px and log rows of about 54px. Positions are fixed. The current phrase always starts at the same height, the hairline and the log always sit at the same height, and every caption shares one left edge. Content changes, the layout does not. The operator's controls are a row of thin-stroke icons that fade away while listening, and the language settings live in one small popover.
 
 The hierarchy runs on brightness, not colour or size tricks. White for the current translation, greys for its original and for the log (the newest log row brighter than the rows above it), and colour only where a signal needs it: a single status dot, and red or amber text for problems.
 
 **Key Characteristics:**
 - True black ground, white current caption, greys stepping down for everything older or secondary.
 - One system sans stack covering Latin with stacked diacritics, CJK and Thai.
-- Viewport-scaled captions with one operator multiplier (`--scale`, 0.6 to 1.6 in 0.1 steps).
-- Fixed anchors: current phrase at 13vh, hairline and bilingual log at `--rule-y`, one left edge at 7vw.
+- Viewport-scaled captions with one operator multiplier (`--scale`, 0.6 to 1.8 in 0.1 steps, 1.6 by default).
+- Fixed anchors: current phrase at 13vh, hairline and bilingual log at `--rule-y`, one left edge at 7vw (narrowing to 4vw at the two largest sizes).
 - A two-column bilingual log: one column per language of the pair, original and translation side by side, one row per paragraph.
 - Icon-only controls (44px hit area, 22px inline SVG, 1.75 stroke), auto-hidden after 2.5s of listening.
 - One motion: a 240ms handoff, with the log gliding up as it fills. Reduced motion removes it entirely.
@@ -180,9 +182,9 @@ An operator-chosen alternative (sun/moon switch in Settings), for projectors, wh
 **Character:** The platform's own caption voice: neutral, wide-coverage, instantly legible. Weight and brightness carry the hierarchy; there is no second family.
 
 ### Hierarchy
-- **Display** (600, `min(5.9vh, 3.35vw) × --scale`, line-height 1.24, -0.012em): The current translation. About 64px on a 1080p screen. Balanced wrapping, measure capped at 22× its size. The line-height leaves room for stacked Vietnamese diacritics.
+- **Display** (600, `min(5.9vh, 3.35vw) × --scale`, line-height 1.24, -0.012em): The current translation. About 103px on a 1080p screen at the default 160%. Balanced wrapping, measure capped at 22× its size. The line-height leaves room for stacked Vietnamese diacritics.
 - **Body** (400, 0.44× the current size, line-height 1.38): The original-language line under the current translation, with 0.34× the size as the gap above it. It shares the translation's measure, so their right edges agree.
-- **Headline** (500, `min(3.15vh, 1.8vw) × --scale`, line-height 1.3): The bilingual log. About 34px on a 1080p screen. Each column fills its half of the stage; rows are never clamped and sit 1.1em apart. Phrases in one row are joined with a space (no space for Chinese and Japanese).
+- **Headline** (500, `min(3.15vh, 1.8vw) × --scale`, line-height 1.3): The bilingual log. About 54px on a 1080p screen at the default 160%. Each column fills its half of the stage; rows are never clamped and sit 1.1em apart. Phrases in one row are joined with a space (no space for Chinese and Japanese).
 - **Title** (500, 15px, line-height 1.2): The status message and the settings popover's text.
 - **Label** (600, 14px, 0.02em, tabular numerals): Direction options in the segmented control (language codes and arrows). The usage readout uses 13px tabular numerals.
 
@@ -195,11 +197,11 @@ An operator-chosen alternative (sun/moon switch in Settings), for projectors, wh
 
 A single full-viewport stage with fixed anchors, not a flowing document.
 
-- **Left edge:** every caption and the hairline start at 7vw (`--pad-x`). The whole top bar sits on the right: the control row, then 18px later (the same gap as between control groups) the status, whose dot ends 7vw from the right edge.
+- **Left edge:** every caption and the hairline start at 7vw (`--stage-pad-x`, equal to `--pad-x` up to 160%; at 170% and 180% it narrows to 5.5vw and 4vw on both sides so the giant sizes get more measure). The whole top bar sits on the right: the control row, then 18px later (the same gap as between control groups) the status, whose dot ends 7vw (`--pad-x`) from the right edge at every size, so the controls never move under the pointer while resizing.
 - **Top section:** starts at 13vh (`--anchor`) and runs to the hairline, with 3vh breathing room at the bottom.
 - **Hairline:** at `--rule-y` = `44vh + 6vh × --scale`, so a larger scale moves the rule down to give the bigger caption room.
 - **Bilingual log:** fills the rest of the stage under the hairline, 3vh below it. Two equal columns 4.5vw apart: language A on the left, language B on the right (in the demo, the demo's own pair). Each row is a paragraph: the original sits in its own language's column and the translation beside it in the other. A row continues while the same language keeps speaking with less than 4s of silence and stays under ~280 characters; a language switch or a longer pause starts a new row. Oldest at the top, newest at the bottom. Once full, the log scrolls so the newest row stays at the bottom, and the top 7vh fade out under a mask. The audience never scrolls it; it keeps the last 40 rows.
-- **Bottom margin:** 5vh.
+- **Bottom margin:** 5vh; 4vh at 170% and 3vh at 180%.
 - **Top bar:** 76px tall, everything right-aligned (controls, then status), overlaid on the stage and never pushing it.
 - **Empty states:** a 112px start button, or a 56px waveform cue while listening, centred on the stage. The log is hidden until it has a row.
 - **Responsive:** sizes use `min(vh, vw)` so a 1366px laptop and a 1080p TV keep the same proportions. Designed for 16:9 landscape.
@@ -263,9 +265,9 @@ One handoff, 240ms, `cubic-bezier(0.16, 1, 0.3, 1)`. The new phrase fades in ris
 ### Do:
 - **Do** keep the ground true black (#000000) and the current translation pure white in the default dark appearance; in light, near-white (#fafafa) and near-black (#0a0a0a), with every grey restated so the hierarchy holds.
 - **Do** separate caption tiers by brightness only: white, then original grey, then log-live, then log-old (inverted in light: newest darkest).
-- **Do** start every caption at the 7vw left edge and keep the current phrase at 13vh and the hairline at `--rule-y`, whatever the content.
+- **Do** start every caption at the stage's left edge (7vw, or less only at 170% and 180%) and keep the current phrase at 13vh and the hairline at `--rule-y`, whatever the content.
 - **Do** keep each phrase in its own language's column of the log, with its translation on the same row.
-- **Do** size captions from the viewport (`min(vh, vw)`) times `--scale`; let the operator adjust `--scale` from 0.6 to 1.6.
+- **Do** size captions from the viewport (`min(vh, vw)`) times `--scale`; let the operator adjust `--scale` from 0.6 to 1.8, starting at 1.6.
 - **Do** draw controls as 44px icon buttons with 22px inline SVG at 1.75 stroke, muted grey until hover, with a 2px white focus outline.
 - **Do** add any new colour as a token in both `:root` and `:root[data-theme="light"]`; never hard-code a grey in a rule.
 - **Do** keep colour to the status dot, the usage meter, and red or amber error and warning text.
