@@ -26,7 +26,10 @@ It works wherever two languages meet:
 - **Minimal:** one small Node.js server and vanilla HTML/CSS/JS, with the Azure Speech SDK as the only dependency. No build step, framework, database or hosting.
 - **Records nothing:** captions live in browser memory and disappear when you close the page.
 
-![Caption screen at 1920×1080 near the end of the 30-second demo: the newest phrase in Spanish with its English original, above a two-column English/Spanish log of the conversation so far](docs/screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot.png" alt="Caption screen at 1920×1080 during a live session at the default caption size: the newest phrase in English with its Spanish original, above a two-column English/Spanish log of the conversation so far">
+</picture>
 
 ## Try the demo
 
