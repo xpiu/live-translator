@@ -15,9 +15,9 @@ It works wherever two languages meet:
 - **Calls:** play a phone or video call through the laptop's speakers and both sides get captioned.
 - **Parties and gatherings:** leave it running on a TV so guests who don't share a language can still talk.
 
-![Animated GIF of the built-in 30-second demo: the settings panel with the English/Spanish pair, then an English speaker and a Spanish speaker talk about how AI helps people understand each other. Each phrase appears large in translation with its original underneath, and earlier phrases build up a two-column bilingual log](docs/demo.gif)
+![Animated GIF of a session: the cursor opens Settings and checks the English/Spanish pair, automatic language detection, the provider and this month's usage, switches from the dark to the light theme, then starts listening with the microphone button. An English speaker and a Spanish speaker take turns; each phrase appears large in translation with its original underneath, and earlier phrases build up a two-column bilingual log](docs/demo.gif)
 
-*The built-in 30-second demo: an English speaker and a Spanish speaker talk about how AI helps people understand each other. Shown in light mode; a sun/moon switch in settings flips to dark mode for LED and OLED screens.*
+*A session from start to finish (staged with scripted phrases): check the languages and provider in Settings, switch to light for a bright room, then start listening. An English speaker and a Spanish speaker take turns, and each phrase appears in the other language.*
 
 - **Two-way, hands-free:** detects the language phrase by phrase, so people can take turns without anyone switching modes.
 - **Your choice of provider:** Microsoft Azure, OpenAI or Google Gemini handles speech recognition and translation. Switch any time in Settings; see [how to switch providers](#choose-or-switch-providers).
