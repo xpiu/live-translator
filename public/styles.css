@@ -236,7 +236,7 @@ body {
 .current.enter .original { animation-delay: 40ms; }
 .row .new { animation: row-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
-/* Blocking problem (e.g. no Azure keys): said where the captions would be. */
+/* Use the caption area for a blocking message when it is empty. */
 .notice {
   display: none;
   position: absolute;
@@ -249,7 +249,7 @@ body {
   line-height: 1.38;
   color: var(--err-text);
 }
-body.blocked .notice { display: block; }
+body.blocked.empty .notice { display: block; }
 
 /* Listening, nothing translated yet: a quiet waveform that lights while speech is heard. */
 .cue {
@@ -438,6 +438,14 @@ body.fullscreen .when-fullscreen { display: block; }
 #settings-button:popover-open,
 body.settings-open #settings-button { color: var(--fg); background: var(--ui-press-bg); }
 
+@media (max-width: 420px) {
+  .bar { gap: 8px; padding-inline: 8px; }
+  .controls { gap: 8px; }
+  .group + .group::before { left: -5px; }
+  .bar .icon { width: 42px; }
+  .bar .msg { position: absolute; top: 55px; right: 8px; max-width: calc(100vw - 16px); }
+}
+
 /* ---------- Settings popover ---------- */
 
 .settings {
@@ -445,9 +453,11 @@ body.settings-open #settings-button { color: var(--fg); background: var(--ui-pre
   inset: auto;
   top: calc(var(--bar-h) - 6px);
   /* right edge lines up with the settings button; app.js sets --settings-right */
-  right: var(--settings-right, calc(var(--pad-x) - 10px));
+  right: min(var(--settings-right, calc(var(--pad-x) - 10px)), max(8px, calc(100vw - 368px)));
   margin: 0;
-  width: 360px;
+  width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - var(--bar-h) - 2px);
+  overflow: auto;
   padding: 14px;
   border: 1px solid var(--surface-line);
   border-radius: 14px;
@@ -575,6 +585,64 @@ select {
 select:hover { border-color: var(--ring); }
 select:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 select option { background: var(--surface-2); color: var(--surface-text); }
+
+.provider-settings {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--surface-line);
+}
+
+.provider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.provider-button,
+.provider-form input {
+  min-height: 36px;
+  border: 1px solid var(--surface-line);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--surface-text);
+  font: inherit;
+}
+
+.provider-button { padding: 0 12px; cursor: pointer; }
+.provider-button:hover:not(:disabled) { border-color: var(--ring); color: var(--fg); }
+.provider-button:active:not(:disabled),
+.provider-button[aria-expanded="true"],
+.provider-save { background: var(--seg-on); color: var(--fg); }
+.provider-button:disabled,
+.provider-row select:disabled { opacity: 0.6; cursor: default; }
+.provider-settings :is(button, input, a):focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+
+.provider-form { margin-top: 12px; }
+.provider-form fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.provider-form label { display: grid; gap: 4px; font-size: 13px; }
+.provider-form input { width: 100%; padding: 0 10px; font-size: 14px; }
+.provider-form input::placeholder { color: var(--seg-text); }
+.provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}
+.provider-actions a { margin-right: auto; color: var(--seg-text); font-size: 13px; }
+.provider-actions a:hover { color: var(--fg); }
+.provider-remove { background: transparent; }
+.provider-feedback { margin: 8px 0 0; color: var(--seg-text); font-size: 13px; }
+.provider-feedback:empty { display: none; }
+.provider-feedback[data-error] { color: var(--err-text); }
 
 .segmented {
   margin-top: 10px;

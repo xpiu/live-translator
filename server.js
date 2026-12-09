@@ -1,28 +1,33 @@
 // Live Translator: local HTTP server.
-// Serves the single-page app, issues short-lived Azure Speech tokens and
-// proxies text translation to Azure Translator. Permanent keys never leave
-// this process and are never logged.
+// The local app server keeps permanent provider credentials out of responses.
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { byLocale, TRANSLATOR_CODES } from './public/languages.js';
+import { loadProviderSettings } from './provider-settings.js';
+import { cloudCaption } from './cloud-captions.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const HOST = '127.0.0.1';
-const PORT = Number(process.env.PORT) || 3000;
 const DEMO = process.argv.includes('--demo');
+const envPath = join(ROOT, '.env');
+if (!DEMO) {
+  try {
+    process.loadEnvFile(envPath);
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+}
+const PORT = Number(process.env.PORT) || 3000;
 
 const env = (name) => (process.env[name] || '').trim();
 const config = {
-  speechKey: env('AZURE_SPEECH_KEY'),
-  speechRegion: env('AZURE_SPEECH_REGION'),
-  translatorKey: env('AZURE_TRANSLATOR_KEY'),
-  translatorRegion: env('AZURE_TRANSLATOR_REGION'),
   defaultLanguages: (env('DEFAULT_LANGUAGES') || 'en-US,es-ES').split(',').map((s) => s.trim()),
   maxActiveMinutes: Number(env('MAX_ACTIVE_MINUTES')) || 300,
 };
+const providerSettings = await loadProviderSettings(envPath);
 
 // ---------- Startup validation ----------
 
@@ -35,16 +40,6 @@ if (config.defaultLanguages.length !== 2 || !defA || !defB || defA === defB) {
 }
 config.defaultLanguages = [defA.locale, defB.locale];
 
-const missing = [
-  ['AZURE_SPEECH_KEY', config.speechKey],
-  ['AZURE_SPEECH_REGION', config.speechRegion],
-  ['AZURE_TRANSLATOR_KEY', config.translatorKey],
-  ['AZURE_TRANSLATOR_REGION', config.translatorRegion],
-].filter(([, v]) => !v).map(([k]) => k);
-
-const speechReady = Boolean(config.speechKey && config.speechRegion);
-const translatorReady = Boolean(config.translatorKey && config.translatorRegion);
-
 // ---------- Static files (explicit allow-list only) ----------
 
 const STATIC = {
@@ -53,6 +48,10 @@ const STATIC = {
   '/styles.css': ['public/styles.css', 'text/css; charset=utf-8'],
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/languages.js': ['public/languages.js', 'text/javascript; charset=utf-8'],
+  '/providers.js': ['public/providers.js', 'text/javascript; charset=utf-8'],
+  '/provider-controls.js': ['public/provider-controls.js', 'text/javascript; charset=utf-8'],
+  '/audio-capture.js': ['public/audio-capture.js', 'text/javascript; charset=utf-8'],
+  '/phrase-processor.js': ['public/phrase-processor.js', 'text/javascript; charset=utf-8'],
   '/demo.js': ['public/demo.js', 'text/javascript; charset=utf-8'],
   '/theme.js': ['public/theme.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['public/favicon.svg', 'image/svg+xml'],
@@ -104,21 +103,41 @@ function isSameOrigin(req) {
 }
 
 async function readJson(req, limit = 8 * 1024) {
-  if (!String(req.headers['content-type'] || '').startsWith('application/json')) {
+  if ((req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw Object.assign(new Error('Expected application/json'), { status: 415 });
   }
+  const buffer = await readBody(req, limit);
+  try {
+    return JSON.parse(buffer.toString('utf8') || '{}');
+  } catch {
+    throw Object.assign(new Error('Invalid JSON'), { status: 400 });
+  }
+}
+
+async function readBody(req, limit) {
   let size = 0;
   const chunks = [];
-  for await (const chunk of req) {
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
     if (size > limit) throw Object.assign(new Error('Request too large'), { status: 413 });
     chunks.push(chunk);
   }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-  } catch {
-    throw Object.assign(new Error('Invalid JSON'), { status: 400 });
+  return Buffer.concat(chunks);
+}
+
+function assertRevision(expected, current) {
+  if (expected !== undefined && expected !== current) {
+    throw Object.assign(new Error('Provider settings changed. Start listening again.'), { status: 409, code: 'settings_changed' });
   }
+}
+
+function azureConfig(revision) {
+  const settings = providerSettings.current();
+  assertRevision(revision, settings.revision);
+  if (settings.active !== 'azure') {
+    throw Object.assign(new Error('Microsoft Azure is not selected.'), { status: 409, code: 'settings_changed' });
+  }
+  return settings.values;
 }
 
 // Map an upstream Azure status to an error code the browser understands.
@@ -132,13 +151,15 @@ function upstreamError(status) {
 // ---------- API handlers ----------
 
 async function speechToken(req, res) {
-  if (!speechReady) return fail(res, 503, 'config', 'Azure Speech key or region is missing.');
+  const { AZURE_SPEECH_KEY: key, AZURE_SPEECH_REGION: region } = azureConfig(req.headers['x-provider-revision']);
+  if (!key || !region) return fail(res, 503, 'config', 'Add the Azure Speech key and region in Settings.');
   let upstream;
   try {
-    upstream = await fetch(`https://${config.speechRegion}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, {
+    upstream = await fetch(`https://${region}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, {
       method: 'POST',
-      headers: { 'Ocp-Apim-Subscription-Key': config.speechKey, 'Content-Length': '0' },
+      headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Length': '0' },
       signal: AbortSignal.timeout(10_000),
+      redirect: 'error',
     });
   } catch {
     return fail(res, 504, 'network', 'Could not reach Azure Speech.');
@@ -148,17 +169,14 @@ async function speechToken(req, res) {
     return fail(res, 502, code, message);
   }
   const token = await upstream.text();
-  send(res, 200, { token, region: config.speechRegion }, { 'Cache-Control': 'no-store' });
+  assertRevision(req.headers['x-provider-revision'], providerSettings.current().revision);
+  send(res, 200, { token, region }, { 'Cache-Control': 'no-store' });
 }
 
 async function translate(req, res) {
-  if (!translatorReady) return fail(res, 503, 'config', 'Azure Translator key or region is missing.');
-  let body;
-  try {
-    body = await readJson(req);
-  } catch (err) {
-    return fail(res, err.status || 400, 'bad_request', err.message);
-  }
+  const body = await readJson(req);
+  const { AZURE_TRANSLATOR_KEY: key, AZURE_TRANSLATOR_REGION: region } = azureConfig(req.headers['x-provider-revision']);
+  if (!key) return fail(res, 503, 'config', 'Add the Azure Translator key in Settings.');
   const { text, from, to } = body || {};
   if (typeof text !== 'string' || !text.trim() || text.length > 1000) {
     return fail(res, 400, 'bad_request', 'text must be a non-empty string of at most 1000 characters.');
@@ -177,12 +195,13 @@ async function translate(req, res) {
     upstream = await fetch(url, {
       method: 'POST',
       headers: {
-        'Ocp-Apim-Subscription-Key': config.translatorKey,
-        'Ocp-Apim-Subscription-Region': config.translatorRegion,
+        'Ocp-Apim-Subscription-Key': key,
+        ...(region ? { 'Ocp-Apim-Subscription-Region': region } : {}),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify([{ Text: text.trim() }]),
       signal: AbortSignal.timeout(10_000),
+      redirect: 'error',
     });
   } catch {
     return fail(res, 504, 'network', 'Could not reach Azure Translator.');
@@ -200,34 +219,78 @@ async function translate(req, res) {
   if (typeof translation !== 'string' || !translation) {
     return fail(res, 502, 'upstream', 'Azure Translator returned no translation.');
   }
+  assertRevision(req.headers['x-provider-revision'], providerSettings.current().revision);
   send(res, 200, { translation }, { 'Cache-Control': 'no-store' });
 }
 
-function appConfig(req, res) {
-  send(
-    res,
-    200,
-    {
-      defaultLanguages: config.defaultLanguages,
-      maxActiveMinutes: config.maxActiveMinutes,
-      ready: { speech: speechReady, translator: translatorReady },
-    },
-    { 'Cache-Control': 'no-store' },
-  );
+function appConfig(res) {
+  send(res, 200, { ...config, ...providerSettings.summary() }, { 'Cache-Control': 'no-store' });
+}
+
+async function saveProvider(req, res) {
+  const body = await readJson(req);
+  try {
+    await providerSettings.update(body);
+  } catch (err) {
+    if (err.status === 400) throw err;
+    return fail(res, 500, 'storage', 'Could not save .env. Check that the app folder is writable.');
+  }
+  appConfig(res);
+}
+
+async function caption(req, res, url) {
+  const revision = req.headers['x-provider-revision'];
+  const wav = await readBody(req, 16_000 * 2 * 8 + 44);
+  const settings = providerSettings.current();
+  if (!revision) return fail(res, 400, 'bad_request', 'Missing provider revision.');
+  assertRevision(revision, settings.revision);
+  if (settings.active === 'azure' || !settings.ready) {
+    return fail(res, 503, 'config', 'Choose a configured provider in Settings.');
+  }
+  const a = byLocale(url.searchParams.get('a'));
+  const b = byLocale(url.searchParams.get('b'));
+  const mode = url.searchParams.get('mode');
+  if (!a || !b || a === b || !['auto', 'ab', 'ba'].includes(mode)) {
+    return fail(res, 400, 'bad_request', 'Choose two different languages and a direction.');
+  }
+  if (req.headers['content-type'] !== 'audio/wav' || wav.length < 46
+    || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
+    return fail(res, 400, 'bad_request', 'Expected a WAV audio phrase.');
+  }
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  res.once('close', abort);
+  try {
+    const result = await cloudCaption(settings, {
+      wav,
+      languages: [a, b],
+      allowed: mode === 'ab' ? [a] : mode === 'ba' ? [b] : [a, b],
+      signal: controller.signal,
+    });
+    assertRevision(revision, providerSettings.current().revision);
+    send(res, 200, { caption: result }, { 'Cache-Control': 'no-store' });
+  } finally {
+    res.off('close', abort);
+  }
 }
 
 // ---------- Router ----------
 
 const server = createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, `http://${HOST}`);
+  const url = new URL(req.url, `http://${HOST}`);
+  const { pathname } = url;
 
   if (pathname.startsWith('/api/')) {
     if (!isSameOrigin(req)) return fail(res, 403, 'forbidden', 'Cross-origin requests are not allowed.');
     try {
-      if (pathname === '/api/config' && req.method === 'GET') return appConfig(req, res);
+      if (pathname === '/api/config' && req.method === 'GET') return appConfig(res);
+      if (pathname === '/api/providers' && req.method === 'POST') return await saveProvider(req, res);
       if (pathname === '/api/speech-token' && req.method === 'POST') return await speechToken(req, res);
       if (pathname === '/api/translate' && req.method === 'POST') return await translate(req, res);
-    } catch {
+      if (pathname === '/api/caption' && req.method === 'POST') return await caption(req, res, url);
+    } catch (err) {
+      if (res.destroyed) return;
+      if (err.status) return fail(res, err.status, err.code || 'bad_request', err.message);
       return fail(res, 500, 'internal', 'Unexpected server error.');
     }
     return fail(res, 404, 'not_found', 'Unknown endpoint.');
@@ -254,7 +317,8 @@ server.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}/${DEMO ? '?demo' : ''}`;
   console.log(`Live Translator running at ${url}`);
   console.log(`Default languages: ${config.defaultLanguages.join(' ⇄ ')}`);
-  if (missing.length && !DEMO) {
-    console.warn(`Missing configuration: ${missing.join(', ')}. Copy .env.example to .env and fill them in.`);
+  const { active, providers } = providerSettings.summary();
+  if (!providers[active].ready && !DEMO) {
+    console.warn('Add provider credentials in Settings to start listening.');
   }
 });

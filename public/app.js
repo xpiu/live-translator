@@ -1,8 +1,10 @@
 // Live Translator: browser app.
-// Microphone → Azure Speech (continuous language ID over two locales) →
-// local /api/translate → the newest phrase, large, above a bilingual log.
+// Microphone → selected provider → the newest phrase above a bilingual log.
 
 import { LANGUAGES, byLocale } from './languages.js';
+import { PROVIDERS } from './providers.js';
+import { setupProviderControls } from './provider-controls.js';
+import { capturePhrases } from './audio-capture.js';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
@@ -81,7 +83,7 @@ const store = {
   },
 };
 
-const server = { defaultLanguages: ['en-US', 'es-ES'], maxActiveMinutes: 300, ready: { speech: true, translator: true } };
+const server = { defaultLanguages: ['en-US', 'es-ES'], maxActiveMinutes: 300, active: 'azure' };
 
 const settings = { a: null, b: null, mode: 'auto', scale: 1, theme: 'dark', ...store.get('settings', {}) };
 const saveSettings = () => store.set('settings', settings);
@@ -101,7 +103,7 @@ function pair() {
 const TIP_DELAY_MS = 400;
 const TIP_WARM_MS = 500; // after a tip closes, the next one opens without delay
 const TIP_GAP = 8;
-const DEMO_DETAIL = 'A chat about AI and translation. No microphone, no Azure usage.';
+const DEMO_DETAIL = 'A chat about AI and translation. No microphone or API usage.';
 
 const tipState = { target: null, timer: 0, warmUntil: 0 };
 const [tipLabel, tipKey, tipDetail] = els.tip.children;
@@ -456,6 +458,7 @@ function updateUsage() {
 let running = false; // what the operator asked for
 let gen = 0; // bumps on every stop/restart; stale callbacks compare against it
 let recognizer = null;
+let closeCapture = null;
 let refreshTimer = 0;
 let retryTimer = 0;
 let retries = 0;
@@ -469,13 +472,18 @@ class ApiError extends Error {
   }
 }
 
-async function api(path, body) {
+async function api(path, body, { revision, signal } = {}) {
+  const headers = {};
+  const audio = body instanceof Blob;
+  if (revision) headers['X-Provider-Revision'] = revision;
+  if (body !== undefined) headers['Content-Type'] = audio ? body.type : 'application/json';
   let res;
   try {
     res = await fetch(path, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers,
+      body: audio || body === undefined ? body : JSON.stringify(body),
+      signal,
     });
   } catch {
     throw new ApiError('network', 'Network error');
@@ -485,10 +493,11 @@ async function api(path, body) {
   return data;
 }
 
-const getToken = () => api('/api/speech-token', {});
+const getToken = () => api('/api/speech-token', {}, { revision: server.revision });
 
 async function start() {
   if (running) return;
+  if (!DEMO && !server.providers?.[server.active].ready) return;
   if (usedSeconds() / 60 >= server.maxActiveMinutes) {
     showMessage(`Usage limit reached (${server.maxActiveMinutes} min)`);
     setStatus('quota');
@@ -503,12 +512,15 @@ async function start() {
 
   if (DEMO) return startDemo(my);
 
-  if (!window.SpeechSDK) return block('Speech SDK missing: run npm install');
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    stream.getTracks().forEach((t) => t.stop());
-  } catch (err) {
-    return fail(err?.name === 'NotFoundError' ? 'No microphone found' : 'Microphone blocked');
+  if (server.active === 'azure') {
+    if (!window.SpeechSDK) return block('Speech SDK missing. Run npm install.');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+    } catch (err) {
+      if (my === gen) reportMicError(err);
+      return;
+    }
   }
   if (my !== gen) return;
   acquireWakeLock();
@@ -518,39 +530,40 @@ async function start() {
 function pause() {
   if (scene) return endScene();
   if (!running) return;
-  running = false;
-  gen++;
-  teardown();
-  stopUsage();
-  releaseWakeLock();
+  stopListening();
   setStatus('paused');
   if (stickyMessage?.kind === 'warn') clearMessage();
   updateChrome();
 }
 
-// A problem only the operator can fix outside the app: no start button, and
-// the explanation sits where the captions would be.
 function block(message) {
-  running = false;
-  gen++;
-  teardown();
+  stopListening();
   els.body.classList.add('blocked');
   els.notice.textContent = message;
+  if (current) showMessage(message);
   els.toggle.disabled = true;
   setStatus('error');
   updateChrome();
 }
 
+function reportMicError(err) {
+  fail(err?.name === 'NotFoundError' ? 'No microphone found' : 'Microphone blocked');
+}
+
 // Stop on an error the app cannot recover from by itself.
 function fail(message, nextStatus = 'error') {
+  stopListening();
+  setStatus(nextStatus);
+  showMessage(message, 'err');
+  updateChrome();
+}
+
+function stopListening() {
   running = false;
   gen++;
   teardown();
   stopUsage();
   releaseWakeLock();
-  setStatus(nextStatus);
-  showMessage(message, 'err');
-  updateChrome();
 }
 
 function teardown() {
@@ -558,6 +571,8 @@ function teardown() {
   clearTimeout(retryTimer);
   clearTimeout(hearingTimer);
   clearInterval(demoTimer);
+  closeCapture?.();
+  closeCapture = null;
   const r = recognizer;
   recognizer = null;
   if (!r) return;
@@ -576,12 +591,13 @@ function teardown() {
 }
 
 async function connect(my) {
+  if (server.active !== 'azure') return connectCloud(my);
   let token;
   try {
     token = await getToken();
   } catch (err) {
     if (my !== gen) return;
-    return handleApiFailure(err, my, 'Speech');
+    return handleSpeechFailure(err, my);
   }
   if (my !== gen) return;
 
@@ -684,7 +700,7 @@ async function connect(my) {
       const t = await getToken();
       if (my === gen && recognizer) recognizer.authorizationToken = t.token;
     } catch (err) {
-      if (my === gen && ['auth', 'quota', 'config'].includes(err.code)) handleApiFailure(err, my, 'Speech');
+      if (my === gen && ['auth', 'quota', 'config', 'settings_changed'].includes(err.code)) handleSpeechFailure(err, my);
       // transient: keep the current token; the next refresh or a reconnect will retry
     }
   }, TOKEN_REFRESH_MS);
@@ -712,50 +728,115 @@ function scheduleReconnect(my) {
   retryTimer = setTimeout(() => my === gen && running && connect(my), delay);
 }
 
-function handleApiFailure(err, my, service) {
-  if (err.code === 'config') return block('Azure keys missing in .env');
-  if (err.code === 'auth') return fail(`Azure ${service} key rejected`);
-  if (err.code === 'quota') return fail(`${service} quota reached`, 'quota');
+function handleSpeechFailure(err, my) {
+  if (err.code === 'settings_changed') return providerChanged();
+  if (err.code === 'config') return block(err.message);
+  if (err.code === 'auth') return fail('Azure Speech key rejected');
+  if (err.code === 'quota') return fail('Speech quota reached', 'quota');
   scheduleReconnect(my);
 }
 
-// ---------- Translation queue (source order preserved) ----------
+async function connectCloud(my) {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, autoGainControl: true, noiseSuppression: true } });
+  } catch (err) {
+    if (my === gen) reportMicError(err);
+    return;
+  }
+  if (my !== gen) {
+    stream.getTracks().forEach((track) => track.stop());
+    return;
+  }
+  const [a, b] = pair();
+  const path = '/api/caption?' + new URLSearchParams({ a: a.locale, b: b.locale, mode: settings.mode });
+  const revision = server.revision;
+  const abort = new AbortController();
+  let pending = 0;
+  let close;
+  closeCapture = () => {
+    abort.abort();
+    if (close) close();
+    else stream.getTracks().forEach((track) => track.stop());
+  };
+  try {
+    close = await capturePhrases(stream, ({ speaking, wav, offset, duration }) => {
+      if (my !== gen) return;
+      setStatus(speaking ? 'hearing' : 'listening');
+      if (!wav) return;
+      if (pending >= 4) {
+        showMessage('Provider is taking too long. A phrase was skipped.', 'warn', { transientMs: 5000 });
+        return;
+      }
+      pending++;
+      const task = api(path, wav, { signal: abort.signal, revision }).then(({ caption }) => {
+        if (!caption || my !== gen) return null;
+        const source = caption.source === a.locale ? a : b;
+        return { ...caption, id: `clip-${my}-${offset}`, source, target: source === a ? b : a, offset, duration };
+      }).finally(() => pending--);
+      queueCaption(task, my, revision);
+    }, () => {
+      if (my === gen) fail('Microphone disconnected');
+    });
+  } catch {
+    if (my === gen) fail('Could not start microphone capture');
+    return;
+  }
+  if (my !== gen) return close();
+  setStatus('listening');
+  startUsage();
+}
+
+async function providerChanged() {
+  fail('Provider settings changed. Start listening again.');
+  try {
+    applyServerConfig(await api('/api/config'));
+  } catch {
+    // The Settings popover can refresh again when the server is available.
+  }
+}
+
+// ---------- Caption queue (source order preserved) ----------
 
 let chain = Promise.resolve();
 
 function enqueue(item) {
-  const pending = translateWithRetry(item);
-  chain = chain.then(() =>
-    pending.then(
-      (translation) => {
-        const phrase = {
-          id: item.id,
-          sourceLanguage: item.source.locale,
-          targetLanguage: item.target.locale,
-          original: item.original,
-          translation,
-          timestamp: Date.now(),
-          offset: item.offset,
-          duration: item.duration,
-        };
-        // Arrived during the demo: keep it for the screen the demo gives back.
-        if (scene) return keepForAfterScene(phrase);
-        addPhrase(phrase);
-        if (stickyMessage === null && els.msg.dataset.kind === 'err') restoreMessage();
-      },
-      (err) => {
-        if (err.code === 'config') return block('Azure keys missing in .env');
-        if (err.code === 'auth') return fail('Azure Translator key rejected');
-        if (err.code === 'quota') return fail('Translator quota reached', 'quota');
-        if (err.code !== 'cancelled') showMessage('Translation failed', 'err', { transientMs: 5000 });
-      },
-    ),
-  )
-    // Never let one bad phrase reject the chain: every later phrase would be skipped.
-    .catch((err) => console.error('[live-translator] could not show phrase', err));
+  const revision = server.revision;
+  const task = translateWithRetry(item, revision).then((translation) => ({ ...item, translation }));
+  queueCaption(task, gen, revision);
 }
 
-async function translateWithRetry(item) {
+function queueCaption(task, my, revision) {
+  const pending = task.then((item) => ({ item }), (error) => ({ error }));
+  chain = chain.then(async () => {
+    const { item, error } = await pending;
+    if (revision !== server.revision) return;
+    if (error) {
+      if (my !== gen) return;
+      if (error.code === 'settings_changed') return providerChanged();
+      if (error.code === 'config') return block(error.message);
+      if (error.code === 'auth') return fail(error.message);
+      if (error.code === 'quota') return fail(error.message, 'quota');
+      if (error.code !== 'cancelled') showMessage(error.message || 'Caption failed', 'err', { transientMs: 5000 });
+      return;
+    }
+    if (!item || (server.active !== 'azure' && my !== gen)) return;
+    const phrase = {
+      id: item.id,
+      sourceLanguage: item.source.locale,
+      targetLanguage: item.target.locale,
+      original: item.original,
+      translation: item.translation,
+      timestamp: Date.now(),
+      offset: item.offset,
+      duration: item.duration,
+    };
+    if (scene) keepForAfterScene(phrase);
+    else addPhrase(phrase);
+  }).catch((err) => console.error('[live-translator] could not show phrase', err));
+}
+
+async function translateWithRetry(item, revision) {
   const my = gen;
   for (let attempt = 0; ; attempt++) {
     try {
@@ -763,7 +844,7 @@ async function translateWithRetry(item) {
         text: item.original,
         from: item.source.translator,
         to: item.target.translator,
-      });
+      }, { revision });
       return translation;
     } catch (err) {
       const retryable = ['network', 'throttled', 'upstream'].includes(err.code);
@@ -807,7 +888,7 @@ async function startDemo(my) {
 
 // ---------- 30-second demo (Settings) ----------
 // A scripted conversation played on the real caption screen: no microphone, no
-// Azure, no usage. "Demo" and a countdown stay in the status bar throughout,
+// API usage. "Demo" and a countdown stay in the status bar throughout,
 // and whatever was on screen before comes back when it ends.
 
 let scene = null; // { timers, clock, endsAt, saved }
@@ -821,7 +902,7 @@ async function playScene() {
   if (scene || running) return;
 
   const blocked = els.body.classList.contains('blocked');
-  const saved = { current, log, status, sticky: stickyMessage, blocked };
+  const saved = { current, log, status, sticky: stickyMessage, blocked, revision: server.revision };
   const my = ++gen;
   scene = { timers: [], clock: 0, endsAt: performance.now() + SCENE.duration * 1000, saved };
 
@@ -891,6 +972,7 @@ function endScene() {
   clearTimeout(messageTimer);
   restoreMessage();
   updateChrome();
+  if (!DEMO && s.saved.revision !== server.revision) updateProviderAvailability();
 }
 
 function keepForAfterScene(phrase) {
@@ -974,6 +1056,43 @@ function hideChrome() {
 els.body.addEventListener('focusin', pokeChrome);
 
 // ---------- Settings popover ----------
+
+const providerChanges = new BroadcastChannel('lt.providers');
+const renderProviders = setupProviderControls(api, applyServerConfig);
+
+function applyServerConfig(next, broadcast = false) {
+  const changed = server.revision !== next.revision;
+  Object.assign(server, next);
+  renderProviders(next);
+  if (changed && !DEMO && !scene) {
+    if (running) pause();
+    chain = Promise.resolve();
+    updateProviderAvailability();
+  }
+  if (broadcast) providerChanges.postMessage(null);
+}
+
+function updateProviderAvailability() {
+  if (!server.providers?.[server.active].ready) {
+    return block(server.providers
+      ? `Set up ${PROVIDERS[server.active].name} in Settings`
+      : 'Could not load providers. Open Settings to retry.');
+  }
+  els.body.classList.remove('blocked');
+  els.toggle.disabled = false;
+  els.notice.textContent = '';
+  clearMessage();
+  if (status !== 'paused') setStatus('ready');
+  updateChrome();
+}
+
+providerChanges.addEventListener('message', async () => {
+  try {
+    applyServerConfig(await api('/api/config'));
+  } catch {
+    // The Settings popover can refresh again when the server is available.
+  }
+});
 
 function fillLanguageSelects() {
   for (const select of [els.langA, els.langB]) {
@@ -1168,7 +1287,7 @@ document.addEventListener('fullscreenchange', () => {
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const tag = e.target?.tagName;
-  if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.closest?.('.provider-settings')) return;
   if (e.key === ' ' && tag !== 'BUTTON') {
     e.preventDefault();
     toggleRunning();
@@ -1224,6 +1343,7 @@ async function boot() {
   if (!['dark', 'light'].includes(settings.theme)) settings.theme = 'dark';
 
   fillLanguageSelects();
+  renderProviders(server);
   syncSettingsUI();
   applyScale();
   applyTheme();
@@ -1232,7 +1352,7 @@ async function boot() {
   render();
   updateChrome();
 
-  if (!DEMO && !(server.ready.speech && server.ready.translator)) block('Azure keys missing in .env');
+  if (!DEMO) updateProviderAvailability();
   if (DEMO && params.has('autoplay')) start();
 }
 

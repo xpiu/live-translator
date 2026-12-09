@@ -16,7 +16,7 @@ It works wherever two languages meet:
 - **Calls:** play a phone or video call through the laptop's speakers and both sides get captioned.
 - **Parties and gatherings:** leave it running on a TV so guests who don't share a language can still talk.
 
-> **Free to use.** All you need is two free Azure API keys, one for Azure Speech and one for Azure Translator. Their free (F0) tiers include 5 hours of speech recognition and 2 million translated characters a month, and never bill you: once the quota is used up, Azure simply stops answering until the next month. See [Setup](#setup). (Limits as of 2026-12-07.)
+> **New in 0.2.0.** Choose Microsoft Azure, OpenAI or Google Gemini for speech recognition and translation in the navbar's Settings menu. See [how to switch providers](#choose-or-switch-providers).
 
 ![Animated GIF of the built-in 30-second demo: the settings panel with the English/Spanish pair, then an English speaker and a Spanish speaker talk about how AI helps people understand each other. Each phrase appears large in translation with its original underneath, and earlier phrases build up a two-column bilingual log](docs/demo.gif)
 
@@ -25,12 +25,12 @@ It works wherever two languages meet:
 - **Two-way, hands-free:** detects the language phrase by phrase, so people can take turns without anyone switching modes.
 - **Readable from across the room:** large type, adjustable text size, full-screen mode, and dark or light captions.
 - **Any two of 14 languages:** English, French, German, Spanish, Dutch, Italian, Portuguese, Chinese (Simplified and Traditional), Japanese, Korean, Thai, Vietnamese and Indonesian. Adding another takes one line.
-- **Minimal:** one small Node.js server and vanilla HTML/CSS/JS, with the Azure Speech SDK as the only dependency. No build step, framework, database, account or hosting.
+- **Minimal:** one small Node.js server and vanilla HTML/CSS/JS, with the Azure Speech SDK as the only dependency. No build step, framework, database or hosting.
 - **Records nothing:** captions live in browser memory and disappear when you close the page.
 
 ![Caption screen at 1920×1080 near the end of the 30-second demo: the newest phrase in Spanish with its English original, above a two-column English/Spanish log of the conversation so far](docs/screenshot.png)
 
-## Try the demo (no Azure needed)
+## Try the demo
 
 ```sh
 git clone https://github.com/xpiu/live-translator.git
@@ -48,30 +48,34 @@ For the scripted **30-second demo** shown above, open the settings panel (gear i
 - [Node.js](https://nodejs.org/) 22 or newer
 - Chrome or Edge (the app uses the Popover API and screen wake lock)
 - A microphone; for events, ideally the room's own audio feed
-- A free [Azure account](https://azure.microsoft.com/free/) with two F0 resources, **Azure Speech** and **Azure Translator**. Azure may ask for a card at sign-up to verify your identity; F0 resources never charge it.
-
-Prefer OpenAI? Switching to OpenAI mini transcribe and text translation is a small change: ask your AI assistant, or send a pull request.
+- Credentials for one provider for live captions
 
 ## Setup
 
-### 1. Create the Azure resources
-
-In the [Azure Portal](https://portal.azure.com/):
-
-1. Create a [Speech resource](https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices) on the **Free F0** tier.
-2. Create a [Translator resource](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation) on the **Free F0** tier, in a specific region (for example the same as Speech) rather than *Global*.
-3. For each, open **Keys and Endpoint** and copy **Key 1** and the **Location/Region** (for example `westeurope`).
-
-Azure allows one F0 resource of each type per subscription.
-
-### 2. Configure and start
-
 ```sh
-cp .env.example .env    # then paste in your keys and regions
+npm install
 npm start
 ```
 
-Open <http://localhost:3000> and allow microphone access. `.env` is git-ignored; never commit it.
+### Choose or switch providers
+
+1. Open <http://localhost:3000> and click the **Settings** gear in the top-right corner.
+2. Open the provider dropdown below the language controls and select **Microsoft Azure**, **OpenAI** or **Google Gemini**. The selected provider handles both speech recognition and translation.
+3. If the provider shows **Setup needed**, enter its credentials in **Keys** and click **Save**. Switching providers pauses listening. Press **Space** to start with the selected provider.
+
+![Settings with the provider dropdown open, showing Microsoft Azure selected and OpenAI and Google Gemini marked Setup needed](docs/provider-settings.png)
+
+### Get credentials
+
+| Provider | Credentials |
+| --- | --- |
+| Microsoft Azure | Create [Speech](https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices) and [Translator](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation) resources. Copy **Key 1** from each resource and enter the Speech region. Enter the Translator region if that resource is regional. For F0 quotas, select the **Free F0** tier on both resources. |
+| OpenAI | Create one [OpenAI project API key](https://platform.openai.com/api-keys) that can call Audio Transcriptions and Responses. The project needs access to [GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) and [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini). |
+| Google Gemini | Create one [Gemini API key in Google AI Studio](https://aistudio.google.com/apikey) for a project that can call [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite). |
+
+The app saves your selection and one set of credentials per provider in the local, git-ignored `.env` file. To replace a saved key, enter the new value under **Keys** and click **Save**. Blank key fields keep their saved values. To clear a provider's credentials, choose **Remove** and confirm. Changes apply immediately. Updating or removing the active provider's credentials pauses listening.
+
+You can also configure the app by copying [`.env.example`](.env.example) to `.env` and editing it before starting. An existing Azure setup loads automatically.
 
 ## Using it
 
@@ -79,7 +83,7 @@ Open <http://localhost:3000> and allow microphone access. `.env` is git-ignored;
 2. Choose the two languages in the settings panel (gear icon). The app remembers them.
 3. Press **F** for full screen and **Space** to start. The controls hide while listening; move the mouse or press a key to bring them back.
 4. Press **Space** to pause. This releases the microphone and saves quota.
-5. Let people know their speech is sent to Microsoft Azure for recognition and translation.
+5. Let people know their speech is sent to the selected provider for recognition and translation.
 
 Microphone placement and background noise matter far more than any setting. For an event, rehearse with the real microphone in the real room; at a table or party, keep the laptop close to whoever is speaking.
 
@@ -107,14 +111,17 @@ The settings panel also shows this month's speech minutes and a sun/moon switch 
 
 ## Configuration
 
-All settings live in `.env` (see [`.env.example`](.env.example)):
+Server and provider settings live in [`.env`](.env.example).
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `TRANSLATION_PROVIDER` | `azure` | Active provider (`azure`, `openai`, or `gemini`) |
 | `AZURE_SPEECH_KEY` | none | Key of your Azure Speech resource |
-| `AZURE_SPEECH_REGION` | `westeurope` | Region of the Speech resource |
+| `AZURE_SPEECH_REGION` | none | Region of the Speech resource |
 | `AZURE_TRANSLATOR_KEY` | none | Key of your Azure Translator resource |
-| `AZURE_TRANSLATOR_REGION` | `westeurope` | Region of the Translator resource |
+| `AZURE_TRANSLATOR_REGION` | none | Region of the Translator resource, blank for global resources |
+| `OPENAI_API_KEY` | none | OpenAI project API key |
+| `GEMINI_API_KEY` | none | Google AI Studio API key |
 | `DEFAULT_LANGUAGES` | `en-US,es-ES` | Starting language pair: two locales from [`public/languages.js`](public/languages.js). A pair chosen in the app overrides it. |
 | `PORT` | `3000` | Local port |
 | `MAX_ACTIVE_MINUTES` | `300` | Local monthly limit on speech minutes. The app warns at 90% and stops at the limit. |
@@ -133,50 +140,48 @@ Add one entry to [`public/languages.js`](public/languages.js):
 
 ## Cost and quotas
 
-Speech minutes are the real limit: a typical session uses only a fraction of the 2 million translated characters.
-
-- The app counts listening minutes (across pauses and reloads), warns at 90% of `MAX_ACTIVE_MINUTES` and stops at the limit. This is a local estimate; Azure's quota is what actually applies.
-- Language switches can bill a little overlapping audio, so the quota may run out before 5 full hours. Rehearsals count too.
-- On F0, Azure stops serving requests at the limit rather than charging, and the app never switches to a paid tier.
+- The app counts listening minutes per browser across providers, warns at 90% of `MAX_ACTIVE_MINUTES` and stops at the limit.
+- Azure F0 stops serving requests at its quota. OpenAI and Gemini use your project's API limits and billing settings. The listening timer measures time and cannot enforce a spending limit.
 
 ## Privacy and security
 
-- **What leaves the laptop:** microphone audio goes to Azure Speech while listening, and each finished phrase goes to Azure Translator. Nothing else, no telemetry. See Microsoft's data handling for [Speech](https://learn.microsoft.com/legal/cognitive-services/speech-service/speech-to-text/data-privacy-security) and [Translator](https://learn.microsoft.com/legal/cognitive-services/translator/data-privacy-security).
+- **What leaves the laptop:** Azure receives the microphone stream for Speech and each completed phrase for Translator. OpenAI and Gemini receive short microphone clips through the local server. OpenAI also receives the transcript for translation.
 - **Nothing is recorded:** no audio is saved and captions are never written to disk. Only settings and the usage counter go in `localStorage`. Recognised phrases are printed to the browser console for debugging, which clears when the page closes.
-- **Keys stay on the server:** the browser only gets short-lived (10-minute) Speech tokens, never your Azure keys.
+- **Saved keys stay in `.env`:** Settings shows whether a key is saved and accepts a replacement. The server sends short-lived Speech tokens to the browser when using Azure.
 - **Local only:** the server listens on `127.0.0.1`, serves a fixed list of files and rejects cross-origin and DNS-rebinding requests. Don't expose it to a network.
 
 ## Troubleshooting
 
 | Message | What to do |
 | --- | --- |
-| `Azure keys missing in .env` | Create `.env` from `.env.example`, fill in all four Azure values and restart. |
+| `Set up … in Settings` | Open **Settings → Keys** and enter the credentials for the selected provider. |
 | `Azure Speech key rejected` / `Azure Translator key rejected` | Check the key belongs to that resource and the region matches its **Location/Region**. |
 | `Microphone blocked` / `No microphone found` | Allow microphone access for `localhost` in the browser's site settings and check the system's input device. |
 | `Speech quota reached` / `Translator quota reached` | The free monthly quota is used up. It resets next month. |
 | `Usage limit reached` | The local `MAX_ACTIVE_MINUTES` limit was hit. Raise it only if your Azure quota has room. |
 | `Connection lost` | Reconnecting failed. Check the network and press Space. |
 | `Port 3000 is already in use` | Set another `PORT` in `.env`. |
-| Odd or missing phrases | The app drops very low-confidence phrases (usually speech run through the wrong language's model). Move the microphone closer, or lock a direction with **1** / **2** while only one language is spoken. |
+| Odd or missing phrases | Move the microphone closer, or lock a direction with **1** / **2** while only one language is spoken. |
 
 ## How it works
 
-```text
-microphone ──► Azure Speech (continuous language ID over the two languages)
-                 │  finished phrase + detected language
-                 ▼
-           local server /api/translate ──► Azure Translator
-                 │  translation
-                 ▼
-           caption screen (newest phrase + bilingual log)
-```
-
-- **[`server.js`](server.js):** dependency-free Node.js server. Serves the page, swaps the Speech key for short-lived tokens and forwards text to Translator.
-- **[`public/app.js`](public/app.js):** runs the Speech SDK, queues phrases in order, groups them into paragraphs and renders the captions.
+- **Azure** streams the microphone to the Speech SDK and sends each final transcript to Translator through the local server.
+- **OpenAI and Gemini** split the microphone audio at pauses or after eight seconds of speech. OpenAI transcribes each clip and translates the transcript in a second request. Gemini transcribes and translates the clip in one request. These providers show a caption once the clip has been processed.
+- **[`public/app.js`](public/app.js):** displays the latest phrase above a bilingual log and keeps captions in speech order.
 - **[`public/languages.js`](public/languages.js):** the supported languages, shared by browser and server.
 - **[`public/demo.js`](public/demo.js):** sample phrases and the 30-second demo scene.
 
-Two Azure services are needed because the JavaScript SDK supports continuous language identification for speech recognition but not for its built-in speech translation.
+## Commercial alternatives
+
+- [Maestra](https://live.maestra.ai/) — Automatic bilingual captions in your browser
+- [LiveVoice](https://livevoice.io/en/help/article/subtitle-screens) — Full-screen captions for alternating speakers
+- [Wordly](https://www.wordly.ai/ai-captioning) — Multilingual captions on shared event screens
+- [BOTNOI Group](https://botnoi.live/) — Stage subtitles and bilingual browser conversations
+- [FingersCrossed S.L.](https://oye.live/) — Browser captions for projectors and phones
+- [SCAPTION](https://scaption.app/) — Side-by-side captions for venue screens
+- [Event Translate](https://eventranslate.com/) — Translated captions over presentation slides
+- [Interprefy](https://www.interprefy.com/solutions) — Enterprise speech translation and venue captions
+- [Soniox](https://soniox.com/soniox-app/for/travelers-two-way-translation) — Live text translation for bilingual conversations
 
 ## Docs
 
@@ -185,7 +190,9 @@ Two Azure services are needed because the JavaScript SDK supports continuous lan
 
 ## Contributing
 
-Issues and pull requests are welcome. The project is deliberately small (no framework, no build step, one runtime dependency); please keep changes in that spirit.
+We’re looking for collaborators to help improve Minimal Live Translator. If you have an idea, spot a bug, or want to improve the docs, we’d love to hear from you. Open an issue or send us a pull request. Small changes are welcome, too!
+
+Please keep changes in the spirit of this deliberately small project, with no framework, no build step and one runtime dependency.
 
 ## License
 

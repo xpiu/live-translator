@@ -21,7 +21,7 @@ The app captures the room microphone, detects which of two configured languages 
 
 ## Positioning
 
-A local, single-screen captioning tool for two languages at once. It works without accounts or cloud hosting, stays within the free Azure tiers, and records nothing.
+A local, single-screen captioning tool for two languages at once. It runs without cloud hosting and records nothing. The operator brings credentials for Azure, OpenAI or Google Gemini.
 
 ## Operating Context
 
@@ -35,10 +35,10 @@ A local, single-screen captioning tool for two languages at once. It works witho
 - Two configurable languages chosen from a curated list. The default is en-US / es-ES.
 - Auto-detects the language, with a manual fallback (A → B or B → A).
 - Shows the newest phrase large, above a two-column bilingual log (one column per language, original and translation side by side, grouped into paragraphs). Captions are kept in memory only.
-- Skips phrases with very low recognition confidence (speech transcribed with the wrong language's model).
+- Azure skips phrases with very low recognition confidence. OpenAI and Gemini process short audio clips and return completed captions.
 - Controls are icon buttons only. Text appears on screen only for captions (the newest phrase with its original, and the bilingual log) and for error or warning messages.
-- Language settings live behind a settings button and are not on the main screen.
-- Free Azure F0 tiers only. A local usage meter warns at 90% of `MAX_ACTIVE_MINUTES`.
+- Language, provider and key settings live behind the Settings button.
+- Azure supports its free F0 tiers. A local usage meter warns at 90% of `MAX_ACTIVE_MINUTES`. Provider quotas and billing follow the configured account.
 
 ## Brand Commitments
 

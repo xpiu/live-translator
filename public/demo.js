@@ -1,6 +1,6 @@
 // Demo content: sample phrases, never a real transcript.
 // SAMPLES loop in rehearsal mode (open the app with ?demo); SCENE is the
-// 30-second demo started from Settings. Neither uses the microphone or Azure.
+// 30-second demo started from Settings. Neither uses the microphone or an API.
 
 // The rehearsal samples: a Saturday-morning design workshop in English and
 // Spanish. The 30-second SCENE below uses the same pair.

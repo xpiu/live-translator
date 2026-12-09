@@ -106,12 +106,27 @@
       <button type="button" role="radio" data-mode="ab" id="mode-ab" aria-keyshortcuts="1" data-tip-key="1"></button>
       <button type="button" role="radio" data-mode="ba" id="mode-ba" aria-keyshortcuts="2" data-tip-key="2"></button>
     </div>
+    <div class="provider-settings">
+      <div class="provider-row">
+        <select id="provider" aria-label="Active provider" disabled></select>
+        <button class="provider-button" id="provider-edit" type="button" aria-expanded="false" aria-controls="provider-form" disabled>Keys</button>
+      </div>
+      <form id="provider-form" class="provider-form" autocomplete="off" hidden>
+        <fieldset id="provider-fields"></fieldset>
+        <div class="provider-actions">
+          <a id="provider-key-link" target="_blank" rel="noopener noreferrer">Get keys</a>
+          <button class="provider-button provider-remove" id="provider-remove" type="button">Remove</button>
+          <button class="provider-button provider-save" type="submit">Save</button>
+        </div>
+      </form>
+      <p class="provider-feedback" id="provider-feedback" role="status"></p>
+    </div>
     <div class="usage" id="usage" data-tip="Speech minutes used this month">
       <svg aria-hidden="true"><use href="#i-clock"/></svg>
       <div class="meter"><span id="usage-bar"></span></div>
       <span class="usage-text" id="usage-text"></span>
     </div>
-    <button class="demo-row" id="demo" type="button" data-tip="Play sample captions" data-tip-detail="A chat about AI and translation. No microphone, no Azure usage.">
+    <button class="demo-row" id="demo" type="button" data-tip="Play sample captions" data-tip-detail="A chat about AI and translation. No microphone or API usage.">
       <svg class="demo-start" aria-hidden="true"><use href="#i-play"/></svg>
       <svg class="demo-stop" aria-hidden="true"><use href="#i-stop"/></svg>
       <span class="demo-label" id="demo-label">Start 30-second demo</span>

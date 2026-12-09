@@ -1,8 +1,8 @@
 {
   "name": "live-translator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Minimal live two-way translated captions for events, on a local screen. Azure Speech + Translator, free tier.",
+  "description": "Minimal live two-way translated captions for events, using Azure, OpenAI or Google Gemini.",
   "keywords": [
     "live-translation",
     "captions",
@@ -25,7 +25,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node --env-file=.env server.js",
+    "start": "node server.js",
     "demo": "node server.js --demo"
   },
   "dependencies": {
