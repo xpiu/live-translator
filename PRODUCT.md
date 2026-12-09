@@ -38,7 +38,7 @@ A local, single-screen captioning tool for two languages at once. It runs withou
 - Azure skips phrases with very low recognition confidence. OpenAI and Gemini process short audio clips and return completed captions.
 - Controls are icon buttons only. Text appears on screen only for captions (the newest phrase with its original, and the bilingual log) and for error or warning messages.
 - Language, provider and key settings live behind the Settings button.
-- Azure supports its free F0 tiers. A local usage meter warns at 90% of `MAX_ACTIVE_MINUTES`. Provider quotas and billing follow the configured account.
+- Azure supports its free F0 tiers. The local usage meter warns at 90% of the monthly limit, which the operator can edit in Settings. Provider quotas and billing follow the configured account.
 
 ## Brand Commitments
 

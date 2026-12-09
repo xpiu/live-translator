@@ -23,9 +23,10 @@ if (!DEMO) {
 const PORT = Number(process.env.PORT) || 3000;
 
 const env = (name) => (process.env[name] || '').trim();
+const configuredLimit = Number(env('MAX_ACTIVE_MINUTES'));
 const config = {
   defaultLanguages: (env('DEFAULT_LANGUAGES') || 'en-US,es-ES').split(',').map((s) => s.trim()),
-  maxActiveMinutes: Number(env('MAX_ACTIVE_MINUTES')) || 300,
+  maxActiveMinutes: Number.isFinite(configuredLimit) && configuredLimit > 0 ? configuredLimit : 1000,
 };
 const providerSettings = await loadProviderSettings(envPath);
 

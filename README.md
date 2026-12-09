@@ -97,7 +97,9 @@ Microphone placement and background noise matter far more than any setting. For 
 | 1 / 2 | Translate in one direction only: A → B or B → A |
 | Esc | Close the settings panel |
 
-The settings panel also shows this month's speech minutes and a sun/moon switch for light or dark captions. Dark suits LED and OLED screens; light suits projectors and bright rooms.
+Click the minutes readout in Settings to edit your monthly listening limit. Enter a positive whole number and choose **Save**. The limit applies immediately and is remembered in that browser across providers.
+
+The sun/moon switch changes the caption theme. Dark suits LED and OLED screens, and light suits projectors and bright rooms.
 
 ### The status dot
 
@@ -123,7 +125,7 @@ Server and provider settings live in [`.env`](.env.example).
 | `GEMINI_API_KEY` | none | Google AI Studio API key |
 | `DEFAULT_LANGUAGES` | `en-US,es-ES` | Starting language pair: two locales from [`public/languages.js`](public/languages.js). A pair chosen in the app overrides it. |
 | `PORT` | `3000` | Local port |
-| `MAX_ACTIVE_MINUTES` | `300` | Local monthly limit on speech minutes. The app warns at 90% and stops at the limit. |
+| `MAX_ACTIVE_MINUTES` | `1000` | Default monthly listening limit in minutes. A limit saved in Settings overrides this value for that browser. |
 
 ### Adding a language
 
@@ -139,7 +141,7 @@ Add one entry to [`public/languages.js`](public/languages.js):
 
 ## Cost and quotas
 
-- The app counts listening minutes per browser across providers, warns at 90% of `MAX_ACTIVE_MINUTES` and stops at the limit.
+- The app counts listening minutes per browser across providers, warns at 90% of the monthly limit and stops at the limit.
 - Azure F0 stops serving requests at its quota. OpenAI and Gemini use your project's API limits and billing settings. The listening timer measures time and cannot enforce a spending limit.
 
 ## Privacy and security
@@ -157,7 +159,7 @@ Add one entry to [`public/languages.js`](public/languages.js):
 | `Azure Speech key rejected` / `Azure Translator key rejected` | Check the key belongs to that resource and the region matches its **Location/Region**. |
 | `Microphone blocked` / `No microphone found` | Allow microphone access for `localhost` in the browser's site settings and check the system's input device. |
 | `Speech quota reached` / `Translator quota reached` | The free monthly quota is used up. It resets next month. |
-| `Usage limit reached` | The local `MAX_ACTIVE_MINUTES` limit was hit. Raise it only if your Azure quota has room. |
+| `Usage limit reached` | The local monthly limit was reached. Click the minutes readout in Settings to adjust it. |
 | `Connection lost` | Reconnecting failed. Check the network and press Space. |
 | `Port 3000 is already in use` | Set another `PORT` in `.env`. |
 | Odd or missing phrases | Move the microphone closer, or lock a direction with **1** / **2** while only one language is spoken. |

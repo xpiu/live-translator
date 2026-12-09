@@ -56,6 +56,10 @@ const els = {
   usage: $('usage'),
   usageBar: $('usage-bar'),
   usageText: $('usage-text'),
+  usageEdit: $('usage-edit'),
+  usageForm: $('usage-form'),
+  usageLimit: $('usage-limit'),
+  usageCancel: $('usage-cancel'),
   demo: $('demo'),
   demoLabel: $('demo-label'),
   demoTime: $('demo-time'),
@@ -65,10 +69,11 @@ const els = {
 
 // ---------- Persistence ----------
 
+const storageKey = (name) => `lt.${name}`;
 const store = {
   get(key, fallback) {
     try {
-      const v = localStorage.getItem(`lt.${key}`);
+      const v = localStorage.getItem(storageKey(key));
       return v === null ? fallback : JSON.parse(v);
     } catch {
       return fallback;
@@ -76,14 +81,14 @@ const store = {
   },
   set(key, value) {
     try {
-      localStorage.setItem(`lt.${key}`, JSON.stringify(value));
+      localStorage.setItem(storageKey(key), JSON.stringify(value));
     } catch {
       /* storage full or blocked: settings simply won't persist */
     }
   },
 };
 
-const server = { defaultLanguages: ['en-US', 'es-ES'], maxActiveMinutes: 300, active: 'azure' };
+const server = { defaultLanguages: ['en-US', 'es-ES'], maxActiveMinutes: 1000, active: 'azure' };
 
 const settings = { a: null, b: null, mode: 'auto', scale: 1, theme: 'dark', ...store.get('settings', {}) };
 const saveSettings = () => store.set('settings', settings);
@@ -119,6 +124,7 @@ function setTip(el, label, { detail = '', key = el.dataset.tipKey ?? '' } = {}) 
 // A control's tip is pointless while the popover it opens is showing.
 function tipAllowed(el) {
   if (!el.isConnected || !el.checkVisibility({ opacityProperty: true })) return false;
+  if (el.getAttribute('aria-expanded') === 'true') return false;
   const opens = el.getAttribute('popovertarget');
   return !(opens && document.getElementById(opens)?.matches(':popover-open'));
 }
@@ -209,6 +215,7 @@ const STATUS_LABEL = {
   reconnecting: 'Reconnecting',
   paused: 'Paused',
   error: 'Error',
+  'usage-limit': 'Usage limit reached',
   quota: 'Quota reached',
 };
 
@@ -412,8 +419,17 @@ function changeScale(delta) {
 
 const monthKey = () => `usage.${new Date().toISOString().slice(0, 7)}`;
 const usedSeconds = () => store.get(monthKey(), 0);
+const USAGE_LIMIT_KEY = 'usage.limit';
+const usageLimitMessage = (limit) => `Usage limit reached (${limit} min)`;
+let usageLimitOverride = store.get(USAGE_LIMIT_KEY, null);
 let usageTimer = 0;
 let usageMark = 0;
+
+function monthlyLimit() {
+  return Number.isSafeInteger(usageLimitOverride) && usageLimitOverride > 0
+    ? usageLimitOverride
+    : server.maxActiveMinutes;
+}
 
 function startUsage() {
   if (DEMO) return;
@@ -423,9 +439,10 @@ function startUsage() {
 }
 
 function stopUsage() {
-  if (usageTimer) tickUsage();
+  if (!usageTimer) return;
   clearInterval(usageTimer);
   usageTimer = 0;
+  tickUsage();
 }
 
 function tickUsage() {
@@ -437,21 +454,70 @@ function tickUsage() {
 }
 
 function updateUsage() {
-  const max = server.maxActiveMinutes;
+  const max = monthlyLimit();
   const used = usedSeconds() / 60;
   const ratio = Math.min(1, used / max);
+  const text = `${Math.floor(used)} / ${max} min`;
   els.usageBar.style.width = `${ratio * 100}%`;
-  els.usageText.textContent = `${Math.floor(used)} / ${max} min`;
+  if (els.usageText.textContent !== text) els.usageText.textContent = text;
   const level = ratio >= 1 ? 'max' : ratio >= 0.9 ? 'warn' : '';
   els.usage.dataset.level = level;
 
-  if (!running || scene) return;
+  if (DEMO || scene) return;
   if (level === 'max') {
-    fail(`Usage limit reached (${max} min)`, 'quota');
-  } else if (level === 'warn' && stickyMessage?.kind !== 'err') {
-    showMessage(`${Math.floor(used)} / ${max} min used`, 'warn');
+    if (running) fail(usageLimitMessage(max), 'usage-limit');
+    else if (status === 'usage-limit') showMessage(usageLimitMessage(max));
+    return;
+  }
+  if (status === 'usage-limit') {
+    clearMessage();
+    setStatus('paused');
+    updateChrome();
+  }
+  if (!running) return;
+  if (level === 'warn' && stickyMessage?.kind !== 'err') {
+    showMessage(`${text} used`, 'warn');
+  } else if (!level && stickyMessage?.kind === 'warn') {
+    clearMessage();
   }
 }
+
+function refreshUsage() {
+  if (usageTimer) tickUsage();
+  else updateUsage();
+}
+
+function showUsageEditor(open, { restoreFocus = true } = {}) {
+  els.usageForm.hidden = !open;
+  els.usageEdit.setAttribute('aria-expanded', String(open));
+  if (open) {
+    els.usageLimit.value = monthlyLimit();
+    els.usageLimit.focus();
+    els.usageLimit.select();
+  } else if (restoreFocus) {
+    els.usageEdit.focus();
+  }
+}
+
+els.usageEdit.addEventListener('click', () => showUsageEditor(els.usageForm.hidden));
+els.usageCancel.addEventListener('click', () => showUsageEditor(false));
+els.usageForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  usageLimitOverride = els.usageLimit.valueAsNumber;
+  store.set(USAGE_LIMIT_KEY, usageLimitOverride);
+  refreshUsage();
+  showUsageEditor(false);
+});
+els.usageForm.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  showUsageEditor(false);
+});
+addEventListener('storage', (event) => {
+  if (event.storageArea !== localStorage || (event.key !== storageKey(USAGE_LIMIT_KEY) && event.key !== null)) return;
+  usageLimitOverride = store.get(USAGE_LIMIT_KEY, null);
+  refreshUsage();
+});
 
 // ---------- Speech recognition ----------
 
@@ -498,11 +564,8 @@ const getToken = () => api('/api/speech-token', {}, { revision: server.revision 
 async function start() {
   if (running) return;
   if (!DEMO && !server.providers?.[server.active].ready) return;
-  if (usedSeconds() / 60 >= server.maxActiveMinutes) {
-    showMessage(`Usage limit reached (${server.maxActiveMinutes} min)`);
-    setStatus('quota');
-    return;
-  }
+  const limit = monthlyLimit();
+  if (!DEMO && usedSeconds() / 60 >= limit) return fail(usageLimitMessage(limit), 'usage-limit');
   running = true;
   const my = ++gen;
   retries = 0;
@@ -721,6 +784,7 @@ function scheduleReconnect(my) {
   if (my !== gen || !running) return;
   teardown();
   stopUsage();
+  if (my !== gen) return;
   if (retries >= MAX_RETRIES) return fail('Connection lost');
   const delay = Math.min(30000, 1000 * 2 ** retries) + Math.random() * 400;
   retries++;
@@ -973,6 +1037,7 @@ function endScene() {
   restoreMessage();
   updateChrome();
   if (!DEMO && s.saved.revision !== server.revision) updateProviderAvailability();
+  updateUsage();
 }
 
 function keepForAfterScene(phrase) {
@@ -1069,6 +1134,7 @@ function applyServerConfig(next, broadcast = false) {
     chain = Promise.resolve();
     updateProviderAvailability();
   }
+  updateUsage();
   if (broadcast) providerChanges.postMessage(null);
 }
 
@@ -1154,6 +1220,7 @@ function applyLanguageChange() {
     const my = ++gen;
     teardown();
     stopUsage();
+    if (my !== gen) return;
     retries = 0;
     setStatus('starting');
     connect(my);
@@ -1234,7 +1301,10 @@ const placeSettings = () => {
   const r = els.settingsButton.getBoundingClientRect();
   els.settings.style.setProperty('--settings-right', `${Math.max(8, document.documentElement.clientWidth - r.right)}px`);
 };
-els.settings.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') placeSettings(); });
+els.settings.addEventListener('beforetoggle', (e) => {
+  if (e.newState === 'open') placeSettings();
+  else showUsageEditor(false, { restoreFocus: false });
+});
 // A status message appearing or changing widens the status and shifts the controls.
 new ResizeObserver(() => { if (els.settings.matches(':popover-open')) placeSettings(); }).observe(els.msg.parentElement);
 
