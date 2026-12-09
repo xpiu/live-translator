@@ -3,6 +3,7 @@
 ## [0.3.1] - 2026-12-09
 
 - Captions start at 160%, the largest size until now. Two larger sizes, 170% and 180%, narrow the side and bottom margins so the extra-large text has room. A size you already chose is kept.
+- The status dot now also pulses while listening, and the pulse is slower and subtler than before. It stays still with reduced motion enabled.
 
 ## [0.3.0] - 2026-12-09
 

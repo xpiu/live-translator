@@ -15,13 +15,12 @@ It works wherever two languages meet:
 - **Calls:** play a phone or video call through the laptop's speakers and both sides get captioned.
 - **Parties and gatherings:** leave it running on a TV so guests who don't share a language can still talk.
 
-> **New in 0.2.0.** Choose Microsoft Azure, OpenAI or Google Gemini for speech recognition and translation in the navbar's Settings menu. See [how to switch providers](#choose-or-switch-providers).
-
 ![Animated GIF of the built-in 30-second demo: the settings panel with the English/Spanish pair, then an English speaker and a Spanish speaker talk about how AI helps people understand each other. Each phrase appears large in translation with its original underneath, and earlier phrases build up a two-column bilingual log](docs/demo.gif)
 
 *The built-in 30-second demo: an English speaker and a Spanish speaker talk about how AI helps people understand each other. Shown in light mode; a sun/moon switch in settings flips to dark mode for LED and OLED screens.*
 
 - **Two-way, hands-free:** detects the language phrase by phrase, so people can take turns without anyone switching modes.
+- **Your choice of provider:** Microsoft Azure, OpenAI or Google Gemini handles speech recognition and translation. Switch any time in Settings; see [how to switch providers](#choose-or-switch-providers).
 - **Readable from across the room:** large type, adjustable text size, full-screen mode, and dark or light captions.
 - **Any two of 14 languages:** English, French, German, Spanish, Dutch, Italian, Portuguese, Chinese (Simplified and Traditional), Japanese, Korean, Thai, Vietnamese and Indonesian. Adding another takes one line.
 - **Minimal:** one small Node.js server and vanilla HTML/CSS/JS, with the Azure Speech SDK as the only dependency. No build step, framework, database or hosting.
@@ -106,8 +105,8 @@ The sun/moon switch changes the caption theme. Dark suits LED and OLED screens, 
 | Colour | Meaning |
 | --- | --- |
 | Grey | Ready or paused |
-| Green | Listening |
-| Amber | Reconnecting after a network problem |
+| Green | Listening (brighter while someone is speaking) |
+| Amber | Connecting, or reconnecting after a network problem |
 | Red | An error or the quota has been reached (a short message appears next to it) |
 
 ## Configuration
@@ -186,6 +185,7 @@ Add one entry to [`public/languages.js`](public/languages.js):
 
 ## Docs
 
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
 - [`DESIGN.md`](DESIGN.md): the visual design system.
 - [`PRODUCT.md`](PRODUCT.md): users, context and product principles.
 
