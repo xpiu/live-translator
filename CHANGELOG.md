@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.1] - 2026-12-09
 
 - Captions start at 160%, the largest size until now. Two larger sizes, 170% and 180%, narrow the side and bottom margins so the extra-large text has room. A size you already chose is kept.
 
@@ -23,7 +23,7 @@
 - Adjustable caption size, light and dark themes, and a bilingual transcript history.
 - A built-in 30-second demo that runs without credentials or a microphone.
 
-[Unreleased]: https://github.com/xpiu/live-translator/compare/v0.3.0...HEAD
+[0.3.1]: https://github.com/xpiu/live-translator/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/xpiu/live-translator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/xpiu/live-translator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/xpiu/live-translator/tree/v0.1.0
