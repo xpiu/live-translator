@@ -364,23 +364,27 @@ body.empty:not(.running):not(.blocked) .start { display: grid; }
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--dot-idle);
+  background-color: var(--dot-color, var(--dot-idle));
   transition: background-color 200ms ease-out, opacity 200ms ease-out;
 }
 
 body:is([data-status="starting"], [data-status="reconnecting"]) .dot {
-  background: var(--warn);
-  animation: dot-connecting 1.8s ease-in-out infinite alternate;
+  --dot-color: var(--warn);
 }
-body[data-status="listening"] .dot { background: var(--ok); opacity: 0.45; }
-body[data-status="hearing"] .dot { background: var(--ok); opacity: 1; }
+body:is([data-status="listening"], [data-status="hearing"]) .dot {
+  --dot-color: var(--ok);
+}
+body:is([data-status="starting"], [data-status="reconnecting"], [data-status="listening"], [data-status="hearing"]) .dot {
+  animation: dot-activity 3s ease-in-out infinite alternate;
+}
+body[data-status="listening"] .dot { opacity: 0.45; }
 body[data-status="paused"] .dot { background: transparent; box-shadow: inset 0 0 0 1.75px var(--dot-paused); }
 body[data-status="error"] .dot,
 body[data-status="usage-limit"] .dot,
 body[data-status="quota"] .dot { background: var(--err); }
 
-@keyframes dot-connecting {
-  to { background-color: color-mix(in srgb, var(--warn) 88%, var(--bg)); }
+@keyframes dot-activity {
+  to { background-color: color-mix(in srgb, var(--dot-color) 95%, white); }
 }
 
 .msg {
